@@ -1,0 +1,92 @@
+// ─────────────────────────────────────────────
+// Schema do banco - Sandbox SEFAZ/ANTT (TREINAMENTO)
+// Um unico modelo generico "Documento" guarda todos os
+// tipos (NFE, CTE, MDFE, NFSE, CIOT, VALEPEDAGIO) e um
+// modelo de vinculo liga o MDF-e aos CT-e/NF-e transportados.
+// ─────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Documento fiscal ou de transporte emitido no sandbox.
+model Documento {
+  id String @id @default(uuid())
+
+  // Tipo do documento: NFE | CTE | MDFE | NFSE | CIOT | VALEPEDAGIO
+  tipo String
+
+  // Chave de acesso de 44 digitos (NFE/CTE/MDFE) OU identificador
+  // proprio (CIOT, codigo do vale-pedagio, numero+verificacao da NFS-e).
+  chaveAcesso String? @unique
+
+  numero String?
+  serie  String?
+
+  // AUTORIZADO | CANCELADO | ENCERRADO | REJEITADO
+  status String
+
+  // Codigo de status/rejeicao do catalogo real (cStat, E-code, etc.)
+  cstat  String
+  motivo String
+
+  // Protocolo simulado de autorizacao
+  protocolo String?
+
+  // ── Campos especificos usados nas regras de negocio ──
+  finNFe    String? // NF-e: 1=Normal 2=Complementar 3=Ajuste 4=Devolucao
+  tpCTe     String? // CT-e: 0=Normal 1=Complemento 2=Anulacao 3=Substituto
+  tpServico String? // CT-e: 0=Normal 1=Subcontratacao 2=Redespacho 3=Redesp.Interm. 4=Multimodal
+
+  emitenteCnpj    String?
+  destinatarioDoc String?
+  valorTotal      Decimal? @db.Decimal(15, 2)
+
+  // XML simulado (nomenclatura oficial de tags, simplificado)
+  xml String? @db.Text
+
+  // Payload original recebido na emissao (auditoria/treinamento)
+  payload Json
+
+  // ── Datas para as regras de prazo ──
+  emitidoEm    DateTime  @default(now())
+  canceladoEm  DateTime?
+  encerradoEm  DateTime?
+  inicioViagem DateTime? // CIOT/MDF-e: usado no calculo de prazo de cancelamento
+
+  justificativaCancelamento String?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  // Vinculos quando este documento e um MDF-e (documentos transportados)
+  vinculos DocumentoVinculado[] @relation("MdfeVinculos")
+
+  @@index([tipo, status])
+  @@index([emitenteCnpj])
+  @@map("documentos")
+}
+
+// Relacionamento MDF-e -> CT-e/NF-e transportados.
+model DocumentoVinculado {
+  id String @id @default(uuid())
+
+  mdfeId String
+  mdfe   Documento @relation("MdfeVinculos", fields: [mdfeId], references: [id], onDelete: Cascade)
+
+  // Tipo do documento transportado: CTE | NFE
+  tipoDocumento String
+
+  // Chave de 44 digitos do CT-e/NF-e transportado
+  chaveDocumento String
+
+  criadoEm DateTime @default(now())
+
+  @@index([chaveDocumento])
+  @@map("documentos_vinculados")
+}

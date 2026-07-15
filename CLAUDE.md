@@ -1,0 +1,81 @@
+# CLAUDE.md — Contexto do projeto para o Claude Code
+
+Este arquivo registra **o que estamos construindo, por quê e como**, para que
+qualquer sessão futura (com ou sem contexto anterior) continue de onde parou.
+
+## O que é
+
+Um **sandbox de emissão/cancelamento de documentos fiscais e de transporte** para
+**AMBIENTE DE TREINAMENTO**. A API **simula** os
+emissores oficiais (SEFAZ, prefeituras, ANTT) sem nunca falar com eles. O cliente
+manda os dados, a API responde com os **mesmos códigos e regras reais** e devolve
+**XML + PDF simulados**. **Nada tem valor fiscal.**
+
+## Requisito não-negociável
+
+Fidelidade aos **códigos e regras reais**. Não inventar código. Cada catálogo foi
+montado a partir de fonte pública pesquisada (ver a seção "Fontes" do README).
+
+## Stack e decisões
+
+- Node.js + TypeScript, **Fastify**, **Prisma**, **PostgreSQL externo** (só
+  `DATABASE_URL`, sem Docker), **Zod**, **PDFKit**, **PM2**.
+- Código, variáveis, funções e comentários **em português**.
+- Estrutura **modular por responsabilidade** (um módulo por documento; motor,
+  xml, pdf, catálogos, repositório e utils compartilhados).
+
+## Modelo de dados
+
+Um único modelo genérico `Documento` guarda todos os tipos (campo `tipo`:
+`NFE|CTE|MDFE|NFSE|CIOT|VALEPEDAGIO`). Estados: `AUTORIZADO`, `CANCELADO`,
+`ENCERRADO`, `REJEITADO`. `DocumentoVinculado` liga o MDF-e aos CT-e/NF-e
+transportados (é o que sustenta a regra de bloqueio 528).
+
+## Regras de negócio implementadas (as importantes)
+
+- **Validação real**: CNPJ/CPF por **módulo 11**; chave de acesso de **44 dígitos
+  com DV real** (módulo 11, padrão SEFAZ); campos obrigatórios por tipo.
+- **Rejeição fiscal ≠ erro HTTP**: rejeição volta **200** com
+  `{ sucesso:false, cstat, mensagem }` (imita o webservice). Erro estrutural = 400.
+- **`_simular`**: campo opcional que força qualquer código do catálogo daquele
+  documento (sucesso ou rejeição). Código inexistente → 400.
+- **Prazos**: NF-e 24h · CT-e 7 dias · MDF-e 24h · NFS-e 30 dias (configuráveis).
+- **CT-e ↔ MDF-e (crítico)**: o CT-e **não pode ser cancelado** enquanto houver
+  MDF-e **AUTORIZADO** que o transporta → rejeita com **528**. Só libera depois do
+  **encerramento** do MDF-e (evento **132** → status `ENCERRADO`).
+- **CIOT**: frete abaixo do **piso mínimo** bloqueia a geração (`CIOT-102`);
+  cancelamento só **até 24h antes do início** da viagem (`CIOT-107`).
+- **Vale-Pedágio**: **veda pagamento em espécie** (`VP-103`); deve ser fornecido
+  **até o embarque** (`VP-102`).
+
+## Onde está cada coisa
+
+- Catálogos de código: `src/catalogos/*.ts`
+- Regras por documento: `src/modules/<doc>/<doc>.service.ts`
+- Motor comum (emissão + `_simular`): `src/shared/motor/motor.ts`
+- Motor de cancelamento (prazo, dependências): `src/shared/motor/cancelamento.ts`
+- Validadores (CNPJ/CPF/chave): `src/shared/utils/`
+- XML: `src/shared/xml/gerador-xml.ts` · PDF: `src/shared/pdf/gerador-pdf.ts`
+- Acesso ao banco: `src/shared/repositorio/documentos.repository.ts`
+
+## Validação feita (não só leitura de código)
+
+Subimos um Postgres de teste (container na porta 5433), rodamos as migrações,
+subimos o servidor e testamos via `curl` **todos** os cenários exigidos para cada
+documento: emissão com sucesso, rejeição por validação real (CNPJ inválido),
+cancelamento dentro e fora do prazo (código certo), e o fluxo completo
+CT-e→MDF-e→bloqueio 528→encerramento 132→cancelamento 101. Todos passaram.
+Ver `PROGRESS.md` para o resultado detalhado.
+
+## Como continuar / rodar
+
+Ver `README.md` (instalação, endpoints, payloads, coleção Postman e as fontes de
+cada catálogo). Para testar rápido: `npm run dev` e importar a coleção em
+`postman/`.
+
+## Pendências / possíveis próximos passos
+
+- Expandir os catálogos CT-e/MDF-e para a lista completa (hoje há um subconjunto
+  dos códigos mais usados; a NF-e está bem completa).
+- Autenticação (hoje o sandbox é aberto — adequado a treinamento).
+- Carta de Correção Eletrônica (CC-e) e outros eventos, se necessário.

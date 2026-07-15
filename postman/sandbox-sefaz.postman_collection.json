@@ -1,0 +1,343 @@
+{
+  "info": {
+    "name": "Sandbox SEFAZ/ANTT - Treinamento",
+    "description": "Colecao para testar TODAS as rotas do sandbox de emissao/cancelamento de documentos fiscais e de transporte. AMBIENTE DE TREINAMENTO - SEM VALOR FISCAL. As requisicoes de emissao ja capturam a chave/identificador em variaveis de colecao (chaveNfe, chaveCte, chaveMdfe, idNfse, ciot, codigoVp) para os cancelamentos funcionarem em sequencia. Rode as pastas de cima para baixo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3333" },
+    { "key": "cnpjValido", "value": "11222333000181" },
+    { "key": "cnpjInvalido", "value": "11222333000100" },
+    { "key": "cpfValido", "value": "52998224725" },
+    { "key": "chaveNfe", "value": "" },
+    { "key": "chaveCte", "value": "" },
+    { "key": "chaveMdfe", "value": "" },
+    { "key": "idNfse", "value": "" },
+    { "key": "ciot", "value": "" },
+    { "key": "codigoVp", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Saude / Catalogos",
+      "item": [
+        {
+          "name": "Health check (GET /)",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/", "host": ["{{baseUrl}}"], "path": [""] } }
+        },
+        {
+          "name": "Listar catalogos (GET /catalogos)",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/catalogos", "host": ["{{baseUrl}}"], "path": ["catalogos"] } }
+        },
+        {
+          "name": "Ver catalogo CT-e (GET /catalogos/cte)",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/catalogos/cte", "host": ["{{baseUrl}}"], "path": ["catalogos", "cte"] } }
+        },
+        {
+          "name": "Listar documentos (GET /documentos)",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/documentos?tipo=CTE", "host": ["{{baseUrl}}"], "path": ["documentos"], "query": [{ "key": "tipo", "value": "CTE" }] } }
+        }
+      ]
+    },
+    {
+      "name": "NF-e",
+      "item": [
+        {
+          "name": "Emitir NF-e (SUCESSO)",
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "var j = pm.response.json();",
+              "if (j.chaveAcesso) pm.collectionVariables.set('chaveNfe', j.chaveAcesso);",
+              "pm.test('cStat 100', function(){ pm.expect(j.cstat).to.eql('100'); });"
+            ], "type": "text/javascript" } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"emitente\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Transportadora Treino LTDA\", \"uf\": \"SP\" },\n  \"destinatario\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Cliente Exemplo\" },\n  \"naturezaOperacao\": \"Venda de mercadoria\",\n  \"serie\": 1,\n  \"numero\": 1001,\n  \"finNFe\": \"1\",\n  \"valorTotal\": 1500.50\n}" },
+            "url": { "raw": "{{baseUrl}}/nfe/emitir", "host": ["{{baseUrl}}"], "path": ["nfe", "emitir"] }
+          }
+        },
+        {
+          "name": "Emitir NF-e Complementar (finNFe=2)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"emitente\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Transportadora Treino LTDA\", \"uf\": \"SP\" },\n  \"destinatario\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Cliente Exemplo\" },\n  \"numero\": 1002,\n  \"finNFe\": \"2\",\n  \"valorTotal\": 200.00,\n  \"chaveReferenciada\": \"{{chaveNfe}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/nfe/emitir", "host": ["{{baseUrl}}"], "path": ["nfe", "emitir"] }
+          }
+        },
+        {
+          "name": "Emitir NF-e (REJEICAO - CNPJ invalido 207)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"emitente\": { \"cnpj\": \"{{cnpjInvalido}}\", \"nome\": \"Empresa X\" },\n  \"destinatario\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Cliente\" },\n  \"numero\": 1003,\n  \"valorTotal\": 100.00\n}" },
+            "url": { "raw": "{{baseUrl}}/nfe/emitir", "host": ["{{baseUrl}}"], "path": ["nfe", "emitir"] }
+          }
+        },
+        {
+          "name": "Emitir NF-e (_simular = 301 Uso Denegado)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"emitente\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Transportadora\" },\n  \"destinatario\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Cliente\" },\n  \"numero\": 1004,\n  \"valorTotal\": 100.00,\n  \"_simular\": \"301\"\n}" },
+            "url": { "raw": "{{baseUrl}}/nfe/emitir", "host": ["{{baseUrl}}"], "path": ["nfe", "emitir"] }
+          }
+        },
+        {
+          "name": "Cancelar NF-e (dentro do prazo 24h)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"chaveAcesso\": \"{{chaveNfe}}\",\n  \"justificativa\": \"Cancelamento de teste dentro do prazo legal de 24 horas\"\n}" },
+            "url": { "raw": "{{baseUrl}}/nfe/cancelar", "host": ["{{baseUrl}}"], "path": ["nfe", "cancelar"] }
+          }
+        },
+        {
+          "name": "Cancelar NF-e (_simular = 220 fora do prazo)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"chaveAcesso\": \"{{chaveNfe}}\",\n  \"justificativa\": \"Demonstracao do erro de prazo excedido\",\n  \"_simular\": \"220\"\n}" },
+            "url": { "raw": "{{baseUrl}}/nfe/cancelar", "host": ["{{baseUrl}}"], "path": ["nfe", "cancelar"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "CT-e",
+      "item": [
+        {
+          "name": "Emitir CT-e Normal (SUCESSO)",
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "var j = pm.response.json();",
+              "if (j.chaveAcesso) pm.collectionVariables.set('chaveCte', j.chaveAcesso);"
+            ], "type": "text/javascript" } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"emitente\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Transportadora Treino LTDA\", \"uf\": \"SP\" },\n  \"remetente\": { \"documento\": \"{{cnpjValido}}\", \"nome\": \"Remetente LTDA\" },\n  \"destinatario\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Destinatario Exemplo\" },\n  \"tomador\": \"remetente\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"numero\": 2001,\n  \"valorTotal\": 800.00\n}" },
+            "url": { "raw": "{{baseUrl}}/cte/emitir", "host": ["{{baseUrl}}"], "path": ["cte", "emitir"] }
+          }
+        },
+        {
+          "name": "Emitir CT-e Subcontratacao (tpServico=1)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"emitente\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Transportadora\", \"uf\": \"SP\" },\n  \"remetente\": { \"documento\": \"{{cnpjValido}}\", \"nome\": \"Remetente\" },\n  \"destinatario\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Destino\" },\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"1\",\n  \"numero\": 2010,\n  \"valorTotal\": 500.00\n}" },
+            "url": { "raw": "{{baseUrl}}/cte/emitir", "host": ["{{baseUrl}}"], "path": ["cte", "emitir"] }
+          }
+        },
+        {
+          "name": "Emitir CT-e Redespacho Intermediario (tpServico=3)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"emitente\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Transportadora\", \"uf\": \"SP\" },\n  \"remetente\": { \"documento\": \"{{cnpjValido}}\", \"nome\": \"Remetente\" },\n  \"destinatario\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Destino\" },\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"3\",\n  \"numero\": 2011,\n  \"valorTotal\": 700.00\n}" },
+            "url": { "raw": "{{baseUrl}}/cte/emitir", "host": ["{{baseUrl}}"], "path": ["cte", "emitir"] }
+          }
+        },
+        {
+          "name": "Emitir CT-e Complemento de Valores (tpCTe=1)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"emitente\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Transportadora\", \"uf\": \"SP\" },\n  \"remetente\": { \"documento\": \"{{cnpjValido}}\", \"nome\": \"Remetente\" },\n  \"destinatario\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Destino\" },\n  \"tpCTe\": \"1\",\n  \"tpServico\": \"0\",\n  \"numero\": 2020,\n  \"valorTotal\": 120.00,\n  \"chaveReferenciada\": \"{{chaveCte}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/cte/emitir", "host": ["{{baseUrl}}"], "path": ["cte", "emitir"] }
+          }
+        },
+        {
+          "name": "Emitir CT-e Substituto (tpCTe=3)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"emitente\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Transportadora\", \"uf\": \"SP\" },\n  \"remetente\": { \"documento\": \"{{cnpjValido}}\", \"nome\": \"Remetente\" },\n  \"destinatario\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Destino\" },\n  \"tpCTe\": \"3\",\n  \"tpServico\": \"0\",\n  \"numero\": 2030,\n  \"valorTotal\": 800.00,\n  \"chaveReferenciada\": \"{{chaveCte}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/cte/emitir", "host": ["{{baseUrl}}"], "path": ["cte", "emitir"] }
+          }
+        },
+        {
+          "name": "Emitir CT-e (REJEICAO - CNPJ invalido 207)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"emitente\": { \"cnpj\": \"{{cnpjInvalido}}\", \"nome\": \"X\" },\n  \"remetente\": { \"documento\": \"{{cnpjValido}}\", \"nome\": \"R\" },\n  \"destinatario\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"D\" },\n  \"numero\": 2099,\n  \"valorTotal\": 10.00\n}" },
+            "url": { "raw": "{{baseUrl}}/cte/emitir", "host": ["{{baseUrl}}"], "path": ["cte", "emitir"] }
+          }
+        },
+        {
+          "name": "Cancelar CT-e (bloqueia se MDF-e ativo -> 528)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"chaveAcesso\": \"{{chaveCte}}\",\n  \"justificativa\": \"Cancelamento de teste do conhecimento de transporte\"\n}" },
+            "url": { "raw": "{{baseUrl}}/cte/cancelar", "host": ["{{baseUrl}}"], "path": ["cte", "cancelar"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "MDF-e",
+      "item": [
+        {
+          "name": "Emitir MDF-e (vincula o CT-e) SUCESSO",
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "var j = pm.response.json();",
+              "if (j.chaveAcesso) pm.collectionVariables.set('chaveMdfe', j.chaveAcesso);"
+            ], "type": "text/javascript" } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"emitente\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Transportadora Treino LTDA\", \"uf\": \"SP\" },\n  \"serie\": 1,\n  \"numero\": 3001,\n  \"modal\": \"1\",\n  \"ufInicio\": \"SP\",\n  \"ufFim\": \"RJ\",\n  \"documentos\": [ { \"tipo\": \"CTE\", \"chave\": \"{{chaveCte}}\" } ]\n}" },
+            "url": { "raw": "{{baseUrl}}/mdfe/emitir", "host": ["{{baseUrl}}"], "path": ["mdfe", "emitir"] }
+          }
+        },
+        {
+          "name": "Emitir MDF-e (REJEICAO - sem documento vinculado 396)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"emitente\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Transportadora\", \"uf\": \"SP\" },\n  \"numero\": 3002,\n  \"ufInicio\": \"SP\",\n  \"ufFim\": \"MG\",\n  \"documentos\": []\n}" },
+            "url": { "raw": "{{baseUrl}}/mdfe/emitir", "host": ["{{baseUrl}}"], "path": ["mdfe", "emitir"] }
+          }
+        },
+        {
+          "name": "Encerrar MDF-e (evento 132)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"chaveAcesso\": \"{{chaveMdfe}}\",\n  \"ufEncerramento\": \"RJ\",\n  \"municipioEncerramento\": \"3304557\"\n}" },
+            "url": { "raw": "{{baseUrl}}/mdfe/encerrar", "host": ["{{baseUrl}}"], "path": ["mdfe", "encerrar"] }
+          }
+        },
+        {
+          "name": "Cancelar MDF-e (prazo 24h)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"chaveAcesso\": \"{{chaveMdfe}}\",\n  \"justificativa\": \"Cancelamento de teste do manifesto de documentos fiscais\"\n}" },
+            "url": { "raw": "{{baseUrl}}/mdfe/cancelar", "host": ["{{baseUrl}}"], "path": ["mdfe", "cancelar"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "NFS-e",
+      "item": [
+        {
+          "name": "Emitir NFS-e (SUCESSO A000)",
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "var j = pm.response.json();",
+              "if (j.chaveAcesso) pm.collectionVariables.set('idNfse', j.chaveAcesso);"
+            ], "type": "text/javascript" } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"prestador\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Prestador de Servicos LTDA\", \"inscricaoMunicipal\": \"123456\" },\n  \"tomador\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Tomador Exemplo\" },\n  \"itemListaServico\": \"14.01\",\n  \"discriminacao\": \"Servico de transporte rodoviario de cargas\",\n  \"aliquota\": 5,\n  \"valorTotal\": 300.00,\n  \"codigoMunicipio\": \"3550308\"\n}" },
+            "url": { "raw": "{{baseUrl}}/nfse/emitir", "host": ["{{baseUrl}}"], "path": ["nfse", "emitir"] }
+          }
+        },
+        {
+          "name": "Emitir NFS-e (REJEICAO - CNPJ prestador invalido E001)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"prestador\": { \"cnpj\": \"{{cnpjInvalido}}\", \"nome\": \"P\" },\n  \"tomador\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"T\" },\n  \"itemListaServico\": \"14.01\",\n  \"discriminacao\": \"servico\",\n  \"valorTotal\": 100.00,\n  \"codigoMunicipio\": \"3550308\"\n}" },
+            "url": { "raw": "{{baseUrl}}/nfse/emitir", "host": ["{{baseUrl}}"], "path": ["nfse", "emitir"] }
+          }
+        },
+        {
+          "name": "Cancelar NFS-e (prazo 30 dias)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"chaveAcesso\": \"{{idNfse}}\",\n  \"justificativa\": \"cancelamento de teste\"\n}" },
+            "url": { "raw": "{{baseUrl}}/nfse/cancelar", "host": ["{{baseUrl}}"], "path": ["nfse", "cancelar"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "CIOT",
+      "item": [
+        {
+          "name": "Emitir CIOT (SUCESSO CIOT-000)",
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "var j = pm.response.json();",
+              "if (j.chaveAcesso) pm.collectionVariables.set('ciot', j.chaveAcesso);"
+            ], "type": "text/javascript" } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"contratante\": { \"documento\": \"{{cnpjValido}}\", \"nome\": \"Embarcador Contratante LTDA\" },\n  \"contratado\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Jose Motorista Autonomo\" },\n  \"veiculo\": { \"placa\": \"ABC1D23\" },\n  \"carga\": { \"origem\": \"Sao Paulo/SP\", \"destino\": \"Rio de Janeiro/RJ\", \"pesoKg\": 15000 },\n  \"frete\": { \"valor\": 5000.00, \"formaPagamento\": \"PIX\", \"pisoMinimo\": 3000.00 },\n  \"inicioViagem\": \"2026-12-31T08:00:00Z\"\n}" },
+            "url": { "raw": "{{baseUrl}}/ciot/emitir", "host": ["{{baseUrl}}"], "path": ["ciot", "emitir"] }
+          }
+        },
+        {
+          "name": "Emitir CIOT (REJEICAO - frete abaixo do piso CIOT-102)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"contratante\": { \"documento\": \"{{cnpjValido}}\", \"nome\": \"Embarcador\" },\n  \"contratado\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Motorista\" },\n  \"veiculo\": { \"placa\": \"ABC1D23\" },\n  \"carga\": { \"origem\": \"SP\", \"destino\": \"RJ\" },\n  \"frete\": { \"valor\": 1000.00, \"formaPagamento\": \"PIX\", \"pisoMinimo\": 3000.00 },\n  \"inicioViagem\": \"2026-12-31T08:00:00Z\"\n}" },
+            "url": { "raw": "{{baseUrl}}/ciot/emitir", "host": ["{{baseUrl}}"], "path": ["ciot", "emitir"] }
+          }
+        },
+        {
+          "name": "Cancelar CIOT (ate 24h antes do inicio)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"ciot\": \"{{ciot}}\",\n  \"justificativa\": \"cancelamento antes do inicio da viagem\"\n}" },
+            "url": { "raw": "{{baseUrl}}/ciot/cancelar", "host": ["{{baseUrl}}"], "path": ["ciot", "cancelar"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Vale-Pedagio",
+      "item": [
+        {
+          "name": "Emitir Vale-Pedagio (SUCESSO VP-000)",
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "var j = pm.response.json();",
+              "if (j.chaveAcesso) pm.collectionVariables.set('codigoVp', j.chaveAcesso);"
+            ], "type": "text/javascript" } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"contratante\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Embarcador Contratante LTDA\" },\n  \"transportador\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Jose Motorista Autonomo\" },\n  \"veiculo\": { \"placa\": \"ABC1D23\", \"eixos\": 6 },\n  \"rota\": { \"origem\": \"Sao Paulo/SP\", \"destino\": \"Rio de Janeiro/RJ\" },\n  \"valor\": 250.00,\n  \"formaPagamento\": \"CARTAO\"\n}" },
+            "url": { "raw": "{{baseUrl}}/vale-pedagio/emitir", "host": ["{{baseUrl}}"], "path": ["vale-pedagio", "emitir"] }
+          }
+        },
+        {
+          "name": "Emitir Vale-Pedagio (REJEICAO - especie VP-103)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"contratante\": { \"cnpj\": \"{{cnpjValido}}\", \"nome\": \"Embarcador\" },\n  \"transportador\": { \"documento\": \"{{cpfValido}}\", \"nome\": \"Motorista\" },\n  \"veiculo\": { \"placa\": \"ABC1D23\", \"eixos\": 6 },\n  \"rota\": { \"origem\": \"SP\", \"destino\": \"RJ\" },\n  \"valor\": 250.00,\n  \"formaPagamento\": \"ESPECIE\"\n}" },
+            "url": { "raw": "{{baseUrl}}/vale-pedagio/emitir", "host": ["{{baseUrl}}"], "path": ["vale-pedagio", "emitir"] }
+          }
+        },
+        {
+          "name": "Cancelar Vale-Pedagio",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"codigo\": \"{{codigoVp}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/vale-pedagio/cancelar", "host": ["{{baseUrl}}"], "path": ["vale-pedagio", "cancelar"] }
+          }
+        }
+      ]
+    }
+  ]
+}
