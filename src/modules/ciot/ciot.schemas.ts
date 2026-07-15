@@ -29,6 +29,8 @@ export const schemaEmitirCiot = z.object({
     pisoMinimo: z.number().nonnegative().optional(),
   }),
   inicioViagem: z.string().datetime(), // usado no prazo de cancelamento (24h antes)
+  numero: z.union([z.string(), z.number()]).optional(), // numero do documento/controle
+  distanciaKm: z.number().optional(),
   _simular: z.string().optional(),
 })
 export type DadosEmitirCiot = z.infer<typeof schemaEmitirCiot>

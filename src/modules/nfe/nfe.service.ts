@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────
 // Service da NF-e (modelo 55).
-// Regras de negocio: validacao real (CNPJ/CPF modulo 11, complementar),
-// geracao de chave/XML/PDF, gravacao e cancelamento (prazo 24h).
+// Validacao real (CNPJ/CPF modulo 11, complementar), geracao de chave,
+// XML fiel (nfeProc) + DANFE (pdfmake), gravacao e cancelamento (24h).
 // ─────────────────────────────────────────────
 
 import { CATALOGO_NFE, CODIGOS_NFE } from '../../catalogos/nfe'
@@ -11,33 +11,49 @@ import { documentosRepo } from '../../shared/repositorio/documentos.repository'
 import { processarEmissao, RespostaEmissao, RespostaCancelamento } from '../../shared/motor/motor'
 import { processarCancelamento } from '../../shared/motor/cancelamento'
 import { cnpjValido, cpfOuCnpjValido, somenteDigitos } from '../../shared/utils/validadores'
-import { gerarChaveAcesso, gerarProtocolo } from '../../shared/utils/chave-acesso'
+import { gerarChaveComPartes, gerarProtocolo } from '../../shared/utils/chave-acesso'
+import { resolverNumeroDocumento } from '../../shared/repositorio/contadores.repository'
 import { codigoUfPorSigla } from '../../shared/utils/uf'
-import { montarXmlNfe } from '../../shared/xml/gerador-xml'
-import { gerarPdfBase64 } from '../../shared/pdf/gerador-pdf'
+import { dataHoraSefaz } from '../../shared/xml/base-xml'
+import { montarXmlNfe, montarXmlEventoCancelamentoNfe, DadosNfeXml } from '../../shared/xml/nfe.xml'
+import { gerarDanfe } from '../../shared/pdf/danfe.pdf'
+import { participanteParaXml } from '../../shared/schemas/comuns'
 import { DadosEmitirNfe, DadosCancelarNfe } from './nfe.schemas'
 
-// Roda as validacoes fiscais reais. Retorna o Codigo de rejeicao ou null.
 function validarNfe(dados: DadosEmitirNfe): Codigo | null {
-  if (!cnpjValido(dados.emitente.cnpj)) return CATALOGO_NFE[CODIGOS_NFE.CNPJ_EMITENTE_INVALIDO]
-
+  if (!cnpjValido(dados.emitente.documento)) return CATALOGO_NFE[CODIGOS_NFE.CNPJ_EMITENTE_INVALIDO]
   const doc = somenteDigitos(dados.destinatario.documento)
   if (!cpfOuCnpjValido(doc)) {
-    return doc.length === 11
-      ? CATALOGO_NFE[CODIGOS_NFE.CPF_DESTINATARIO_INVALIDO]
-      : CATALOGO_NFE[CODIGOS_NFE.CNPJ_DESTINATARIO_INVALIDO]
+    return doc.length === 11 ? CATALOGO_NFE[CODIGOS_NFE.CPF_DESTINATARIO_INVALIDO] : CATALOGO_NFE[CODIGOS_NFE.CNPJ_DESTINATARIO_INVALIDO]
   }
-
-  // NF-e Complementar sem NF referenciada valida na base -> 254 (aqui apenas
-  // conferimos que a chave referenciada tem formato; a existencia real e opcional).
-  if (dados.finNFe === '2' && !dados.chaveReferenciada) {
-    return CATALOGO_NFE[CODIGOS_NFE.COMPLEMENTAR_SEM_REFERENCIA]
-  }
-
+  if (dados.finNFe === '2' && !dados.chaveReferenciada) return CATALOGO_NFE[CODIGOS_NFE.COMPLEMENTAR_SEM_REFERENCIA]
   return null
 }
 
-// Emite a NF-e.
+function montarDadosNfe(dados: DadosEmitirNfe, chave: string, cUF: string, cDV: string, cCod: string, protocolo: string, dhEmi: Date, cstat: string, xMotivo: string): DadosNfeXml {
+  return {
+    chave,
+    cUF,
+    cNF: cCod,
+    cDV,
+    natOp: dados.naturezaOperacao,
+    serie: dados.serie,
+    numero: dados.numero,
+    finNFe: dados.finNFe,
+    dhEmi: dataHoraSefaz(dhEmi),
+    emit: { ...participanteParaXml(dados.emitente)!, crt: '3' },
+    dest: participanteParaXml(dados.destinatario)!,
+    itens: dados.itens,
+    valorTotal: dados.valorTotal,
+    chaveReferenciada: dados.chaveReferenciada ? somenteDigitos(dados.chaveReferenciada) : undefined,
+    infAdic: dados.informacoesComplementares,
+    protocolo,
+    dhRecbto: dataHoraSefaz(dhEmi),
+    cstat,
+    xMotivo,
+  }
+}
+
 export async function emitirNfe(dados: DadosEmitirNfe): Promise<RespostaEmissao> {
   return processarEmissao({
     catalogo: CATALOGO_NFE,
@@ -45,82 +61,47 @@ export async function emitirNfe(dados: DadosEmitirNfe): Promise<RespostaEmissao>
     codigoSucessoPadrao: CODIGOS_NFE.AUTORIZADO,
     validar: () => validarNfe(dados),
     persistir: async (cstat, codigo) => {
-      const cUF = codigoUfPorSigla(dados.emitente.uf)
-      const chaveAcesso = gerarChaveAcesso({
-        cUF,
-        cnpj: dados.emitente.cnpj,
-        modelo: '55',
-        serie: dados.serie,
-        numero: dados.numero,
-      })
+      const cUF = codigoUfPorSigla(dados.emitente.endereco?.uf)
+      const emitCnpj = somenteDigitos(dados.emitente.documento)
+      const numero = await resolverNumeroDocumento(`NFE|${dados.serie}|${emitCnpj}`, dados.numero)
+      const dadosNum = { ...dados, numero }
+      const { chave, cDV, cCod } = gerarChaveComPartes({ cUF, cnpj: dados.emitente.documento, modelo: '55', serie: dados.serie, numero })
       const protocolo = gerarProtocolo()
-      const emitidoEm = new Date()
+      const dhEmi = new Date()
 
-      const dadosXml = {
-        chaveAcesso,
-        cUF,
-        naturezaOperacao: dados.naturezaOperacao,
-        serie: dados.serie,
-        numero: dados.numero,
-        finNFe: dados.finNFe,
-        emitenteCnpj: somenteDigitos(dados.emitente.cnpj),
-        emitenteNome: dados.emitente.nome,
-        destinatarioDoc: somenteDigitos(dados.destinatario.documento),
-        destinatarioNome: dados.destinatario.nome,
-        valorTotal: dados.valorTotal.toFixed(2),
-        protocolo,
-        cstat,
-        motivo: codigo.mensagem,
-        emitidoEm: emitidoEm.toISOString(),
-      }
-      const xml = montarXmlNfe(dadosXml)
-
-      const pdfBase64 = await gerarPdfBase64({
-        titulo: 'NF-e - Nota Fiscal Eletronica (modelo 55)',
-        chaveOuId: chaveAcesso,
-        rotuloChave: 'Chave de Acesso',
-        cstat,
-        motivo: codigo.mensagem,
-        protocolo,
-        campos: [
-          { rotulo: 'Natureza da Operacao', valor: dados.naturezaOperacao },
-          { rotulo: 'Finalidade (finNFe)', valor: dados.finNFe },
-          { rotulo: 'Emitente', valor: `${dados.emitente.nome} (${somenteDigitos(dados.emitente.cnpj)})` },
-          { rotulo: 'Destinatario', valor: `${dados.destinatario.nome} (${somenteDigitos(dados.destinatario.documento)})` },
-          { rotulo: 'Valor Total', valor: `R$ ${dados.valorTotal.toFixed(2)}` },
-          { rotulo: 'Chave Referenciada', valor: dados.chaveReferenciada },
-        ],
-      })
+      const dadosNfe = montarDadosNfe(dadosNum, chave, cUF, cDV, cCod, protocolo, dhEmi, cstat, codigo.mensagem)
+      const xml = montarXmlNfe(dadosNfe)
+      const pdfBase64 = await gerarDanfe(dadosNfe)
 
       const documento = await documentosRepo.criar({
         tipo: 'NFE',
-        chaveAcesso,
-        numero: String(dados.numero),
+        chaveAcesso: chave,
+        numero,
         serie: String(dados.serie),
         status: 'AUTORIZADO',
         cstat,
         motivo: codigo.mensagem,
         protocolo,
         finNFe: dados.finNFe,
-        emitenteCnpj: somenteDigitos(dados.emitente.cnpj),
+        emitenteCnpj: somenteDigitos(dados.emitente.documento),
         destinatarioDoc: somenteDigitos(dados.destinatario.documento),
         valorTotal: dados.valorTotal,
         xml,
+        pdfBase64,
         payload: dados as object,
-        emitidoEm,
+        emitidoEm: dhEmi,
       })
 
-      return { documentoId: documento.id, chaveAcesso, protocolo, xml, pdfBase64 }
+      return { documentoId: documento.id, chaveAcesso: chave, protocolo, xml, pdfBase64 }
     },
   })
 }
 
-// Cancela a NF-e (prazo padrao 24h).
 export async function cancelarNfe(dados: DadosCancelarNfe): Promise<RespostaCancelamento> {
   return processarCancelamento({
     tipo: 'NFE',
     catalogo: CATALOGO_NFE,
-    chaveAcesso: dados.chaveAcesso,
+    chaveAcesso: somenteDigitos(dados.chaveAcesso),
     justificativa: dados.justificativa,
     simular: dados._simular,
     codigoSucesso: CODIGOS_NFE.CANCELAMENTO_HOMOLOGADO,
@@ -129,5 +110,17 @@ export async function cancelarNfe(dados: DadosCancelarNfe): Promise<RespostaCanc
     codigoPrazoExcedido: CODIGOS_NFE.PRAZO_CANCELAMENTO_EXCEDIDO,
     codigoJustificativaObrigatoria: CODIGOS_NFE.JUSTIFICATIVA_OBRIGATORIA,
     prazoHoras: ambiente.PRAZO_CANCELAMENTO_NFE_HORAS,
+    gerarEventoXml: (nfe, protocolo, dhEvento) =>
+      montarXmlEventoCancelamentoNfe({
+        chave: nfe.chaveAcesso!,
+        cOrgao: nfe.chaveAcesso!.slice(0, 2),
+        cnpj: nfe.emitenteCnpj ?? undefined,
+        dhEvento: dataHoraSefaz(dhEvento),
+        nProtCancelado: nfe.protocolo ?? '',
+        justificativa: dados.justificativa ?? 'Cancelamento',
+        nProtEvento: protocolo,
+        cstat: '135',
+        xMotivo: 'Evento registrado e vinculado a NF-e',
+      }),
   })
 }

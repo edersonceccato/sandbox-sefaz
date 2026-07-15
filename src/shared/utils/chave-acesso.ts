@@ -62,6 +62,13 @@ export function gerarChaveAcesso(dados: DadosChave): string {
   return chave43 + String(dv)
 }
 
+// Gera a chave e ja devolve as partes uteis para o XML:
+// cDV (digito verificador) e cCod (codigo numerico de 8 digitos - cCT/cMDF/cNF).
+export function gerarChaveComPartes(dados: DadosChave): { chave: string; cDV: string; cCod: string } {
+  const chave = gerarChaveAcesso(dados)
+  return { chave, cDV: chave[43], cCod: chave.slice(35, 43) }
+}
+
 // Valida uma chave de 44 digitos conferindo o DV (modulo 11).
 export function chaveAcessoValida(chave: string): boolean {
   const numeros = somenteDigitos(chave)
@@ -83,6 +90,22 @@ export function gerarCiot(): string {
 export function gerarCodigoValePedagio(): string {
   const parte = () => zeros(Math.floor(Math.random() * 1e4), 4)
   return `VP${parte()}${parte()}${parte()}`
+}
+
+// NFS-e NACIONAL: chave de acesso de 50 digitos (aproximacao do padrao
+// nacional: cMun(7) + ambiente(1) + tipoInsc(1) + inscricao(14) + resto).
+export function gerarChaveNfseNacional(codMunicipio: string, cnpj: string): string {
+  const cMun = zeros(codMunicipio || '0', 7)
+  const amb = '2' // homologacao/treinamento
+  const tpInsc = '2' // CNPJ
+  const insc = zeros(cnpj, 14)
+  const restante = zeros(Math.floor(Math.random() * 1e15), 15) + zeros(Math.floor(Math.random() * 1e11), 11)
+  return (cMun + amb + tpInsc + insc + restante).slice(0, 50).padEnd(50, '0')
+}
+
+// Id da DPS (Declaracao de Prestacao de Servicos) - prefixo "DPS".
+export function gerarIdDps(codMunicipio: string, cnpj: string, serie: string, nDPS: string): string {
+  return `DPS${zeros(codMunicipio, 7)}2${zeros(cnpj, 14)}${zeros(serie, 5)}${zeros(nDPS, 15)}`
 }
 
 // NFS-e: numero da nota + codigo de verificacao (padrao municipal ABRASF).

@@ -1,10 +1,8 @@
 // ─────────────────────────────────────────────
 // Service do CIOT (Codigo Identificador da Operacao de Transporte - ANTT).
-// Regras reais implementadas:
-//   - frete abaixo do piso minimo bloqueia a geracao (CIOT-102)
-//   - cancelamento permitido apenas ate 24h ANTES do inicio do transporte
-//   - campos obrigatorios: contratante, contratado, veiculo, carga
-//     (origem/destino), valor e forma de pagamento do frete
+// Regras reais: frete abaixo do piso bloqueia geracao (CIOT-102),
+// cancelamento so ate 24h ANTES do inicio do transporte.
+// "Documento" = JSON de retorno da integradora + comprovante PDF.
 // ─────────────────────────────────────────────
 
 import { CATALOGO_CIOT, CODIGOS_CIOT } from '../../catalogos/ciot'
@@ -15,8 +13,9 @@ import { processarCancelamento } from '../../shared/motor/cancelamento'
 import { cpfOuCnpjValido, somenteDigitos } from '../../shared/utils/validadores'
 import { gerarCiot, gerarProtocolo } from '../../shared/utils/chave-acesso'
 import { passouDaAntecedencia } from '../../shared/utils/datas'
-import { montarXmlCiot } from '../../shared/xml/gerador-xml'
-import { gerarPdfBase64 } from '../../shared/pdf/gerador-pdf'
+import { dataHoraSefaz } from '../../shared/xml/base-xml'
+import { montarRetornoCiot } from '../../shared/xml/ciot-vpo'
+import { gerarComprovanteCiot } from '../../shared/pdf/comprovantes-antt.pdf'
 import { DadosEmitirCiot, DadosCancelarCiot } from './ciot.schemas'
 
 function validarCiot(dados: DadosEmitirCiot): Codigo | null {
@@ -25,13 +24,16 @@ function validarCiot(dados: DadosEmitirCiot): Codigo | null {
   if (!dados.veiculo.placa) return CATALOGO_CIOT[CODIGOS_CIOT.VEICULO_NAO_INFORMADO]
   if (!dados.carga.origem || !dados.carga.destino) return CATALOGO_CIOT[CODIGOS_CIOT.ROTA_NAO_INFORMADA]
   if (!dados.frete.formaPagamento) return CATALOGO_CIOT[CODIGOS_CIOT.PAGAMENTO_NAO_INFORMADO]
-
-  // Regra ANTT: frete abaixo do piso minimo bloqueia a geracao do CIOT.
+  // Regra ANTT: frete abaixo do piso minimo bloqueia a geracao.
   if (dados.frete.pisoMinimo !== undefined && dados.frete.valor < dados.frete.pisoMinimo) {
     return CATALOGO_CIOT[CODIGOS_CIOT.FRETE_ABAIXO_PISO]
   }
-
   return null
+}
+
+// Codigo numerico de N digitos derivado de forma simples (verificador/senha).
+function digitos(n: number): string {
+  return String(Math.floor(Math.random() * Math.pow(10, n))).padStart(n, '0')
 }
 
 export async function emitirCiot(dados: DadosEmitirCiot): Promise<RespostaEmissao> {
@@ -42,44 +44,36 @@ export async function emitirCiot(dados: DadosEmitirCiot): Promise<RespostaEmissa
     validar: () => validarCiot(dados),
     persistir: async (cstat, codigo) => {
       const ciot = gerarCiot()
+      const verificador = digitos(4)
+      const senha = digitos(7)
       const protocolo = gerarProtocolo()
-      const emitidoEm = new Date()
+      const dhEmi = new Date()
       const inicioViagem = new Date(dados.inicioViagem)
 
-      const xml = montarXmlCiot({
-        chaveAcesso: ciot,
-        emitenteCnpj: somenteDigitos(dados.contratante.documento),
-        contratanteNome: dados.contratante.nome,
-        destinatarioDoc: somenteDigitos(dados.contratado.documento),
-        contratadoNome: dados.contratado.nome,
-        placaVeiculo: dados.veiculo.placa,
+      const retornoJson = montarRetornoCiot({
+        idViagem: Math.floor(Math.random() * 9_000_000) + 1_000_000,
+        ciot,
+        verificador,
+        senha,
+        dataDeclaracao: dataHoraSefaz(dhEmi).replace('T', ' ').slice(0, 19),
+        numeroDocumento: String(dados.numero ?? ''),
+        distancia: dados.distanciaKm,
+      })
+
+      const pdfBase64 = await gerarComprovanteCiot({
+        ciot,
+        verificador,
+        senha,
+        dataDeclaracao: dataHoraSefaz(dhEmi).replace('T', ' ').slice(0, 19),
+        contratante: { doc: somenteDigitos(dados.contratante.documento), nome: dados.contratante.nome },
+        contratado: { doc: somenteDigitos(dados.contratado.documento), nome: dados.contratado.nome },
+        veiculoPlaca: dados.veiculo.placa,
         origem: dados.carga.origem,
         destino: dados.carga.destino,
         pesoKg: dados.carga.pesoKg,
-        valorTotal: dados.frete.valor.toFixed(2),
+        valorFrete: dados.frete.valor,
         formaPagamento: dados.frete.formaPagamento,
-        emitidoEm: emitidoEm.toISOString(),
-        inicioViagem: inicioViagem.toISOString(),
-      })
-
-      const pdfBase64 = await gerarPdfBase64({
-        titulo: 'CIOT - Codigo Identificador da Operacao de Transporte (ANTT)',
-        chaveOuId: ciot,
-        rotuloChave: 'CIOT',
-        cstat,
-        motivo: codigo.mensagem,
-        protocolo,
-        campos: [
-          { rotulo: 'Contratante', valor: `${dados.contratante.nome} (${somenteDigitos(dados.contratante.documento)})` },
-          { rotulo: 'Contratado (Transportador)', valor: `${dados.contratado.nome} (${somenteDigitos(dados.contratado.documento)})` },
-          { rotulo: 'Veiculo (Placa)', valor: dados.veiculo.placa },
-          { rotulo: 'Rota', valor: `${dados.carga.origem} -> ${dados.carga.destino}` },
-          { rotulo: 'Peso (kg)', valor: dados.carga.pesoKg },
-          { rotulo: 'Valor do Frete', valor: `R$ ${dados.frete.valor.toFixed(2)}` },
-          { rotulo: 'Piso Minimo Informado', valor: dados.frete.pisoMinimo !== undefined ? `R$ ${dados.frete.pisoMinimo.toFixed(2)}` : undefined },
-          { rotulo: 'Forma de Pagamento', valor: dados.frete.formaPagamento },
-          { rotulo: 'Inicio da Viagem', valor: inicioViagem.toISOString() },
-        ],
+        aviso: codigo.mensagem,
       })
 
       const documento = await documentosRepo.criar({
@@ -93,17 +87,17 @@ export async function emitirCiot(dados: DadosEmitirCiot): Promise<RespostaEmissa
         destinatarioDoc: somenteDigitos(dados.contratado.documento),
         valorTotal: dados.frete.valor,
         inicioViagem,
-        xml,
+        xml: retornoJson,
+        pdfBase64,
         payload: dados as object,
-        emitidoEm,
+        emitidoEm: dhEmi,
       })
 
-      return { documentoId: documento.id, chaveAcesso: ciot, protocolo, xml, pdfBase64 }
+      return { documentoId: documento.id, chaveAcesso: ciot, protocolo, xml: retornoJson, pdfBase64, dados: { verificador, senha } }
     },
   })
 }
 
-// Cancela o CIOT: permitido apenas ate 24h ANTES do inicio do transporte.
 export async function cancelarCiot(dados: DadosCancelarCiot): Promise<RespostaCancelamento> {
   return processarCancelamento({
     tipo: 'CIOT',

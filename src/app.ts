@@ -16,6 +16,7 @@ import { rotasNfse } from './modules/nfse/nfse.routes'
 import { rotasCiot } from './modules/ciot/ciot.routes'
 import { rotasValePedagio } from './modules/valepedagio/valepedagio.routes'
 import { rotasConsulta } from './modules/consulta/consulta.routes'
+import { rotasArquivos } from './modules/arquivos/arquivos.routes'
 
 export async function montarApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: true, bodyLimit: 5 * 1024 * 1024 })
@@ -64,6 +65,7 @@ export async function montarApp(): Promise<FastifyInstance> {
   await app.register(rotasCiot)
   await app.register(rotasValePedagio)
   await app.register(rotasConsulta)
+  await app.register(rotasArquivos)
 
   return app
 }

@@ -47,8 +47,18 @@ model Documento {
   destinatarioDoc String?
   valorTotal      Decimal? @db.Decimal(15, 2)
 
-  // XML simulado (nomenclatura oficial de tags, simplificado)
+  // XML simulado no layout OFICIAL (cteProc/mdfeProc/NFSe+DPS/nfeProc...)
   xml String? @db.Text
+
+  // PDF simulado (DACTE/DAMDFE/DANFSe/DANFE) guardado em base64, para
+  // permitir download/preview posterior sem precisar regerar.
+  pdfBase64 String? @db.Text
+
+  // XML do evento de cancelamento (procEventoCTe/procEventoMDFe/...).
+  xmlEvento String? @db.Text
+
+  // Protocolo do evento de cancelamento (nProt do retorno do evento).
+  protocoloCancelamento String?
 
   // Payload original recebido na emissao (auditoria/treinamento)
   payload Json
@@ -89,4 +99,16 @@ model DocumentoVinculado {
 
   @@index([chaveDocumento])
   @@map("documentos_vinculados")
+}
+
+// Sequencia de numeracao dos documentos (auto-incremento no servidor).
+// A "chave" identifica a sequencia, ex.: "CTE|1|11222333000181"
+// (tipo | serie | CNPJ do emitente). Cada emissao pega o proximo valor.
+model Contador {
+  id           String   @id @default(uuid())
+  chave        String   @unique
+  valor        Int      @default(0)
+  atualizadoEm DateTime @updatedAt
+
+  @@map("contadores")
 }

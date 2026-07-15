@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS documentos (
     "destinatarioDoc"           TEXT,
     "valorTotal"                NUMERIC(15,2),
     xml                         TEXT,
+    "pdfBase64"                 TEXT,
+    "xmlEvento"                 TEXT,
+    "protocoloCancelamento"     TEXT,
     payload                     JSONB NOT NULL,
     "emitidoEm"                 TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "canceladoEm"               TIMESTAMP(3),
@@ -47,3 +50,11 @@ CREATE TABLE IF NOT EXISTS documentos_vinculados (
 );
 
 CREATE INDEX IF NOT EXISTS idx_vinculados_chave ON documentos_vinculados ("chaveDocumento");
+
+-- Sequencia de numeracao dos documentos (auto-incremento no servidor).
+CREATE TABLE IF NOT EXISTS contadores (
+    id             TEXT PRIMARY KEY,
+    chave          TEXT NOT NULL UNIQUE,   -- ex.: "CTE|1|11222333000181"
+    valor          INTEGER NOT NULL DEFAULT 0,
+    "atualizadoEm" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

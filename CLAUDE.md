@@ -19,10 +19,26 @@ montado a partir de fonte pública pesquisada (ver a seção "Fontes" do README)
 ## Stack e decisões
 
 - Node.js + TypeScript, **Fastify**, **Prisma**, **PostgreSQL externo** (só
-  `DATABASE_URL`, sem Docker), **Zod**, **PDFKit**, **PM2**.
+  `DATABASE_URL`, sem Docker), **Zod**, **pdfmake** + **qrcode** (PDFs), **PM2**.
 - Código, variáveis, funções e comentários **em português**.
 - Estrutura **modular por responsabilidade** (um módulo por documento; motor,
   xml, pdf, catálogos, repositório e utils compartilhados).
+
+## Documentos são CLONES fiéis dos reais (atualização 2026-07-15)
+
+A partir de arquivos reais fornecidos pelo usuário, XML e PDF foram reescritos
+para serem cópias fiéis dos oficiais (não mais versões simplificadas):
+
+- **XML**: `cteProc`, `mdfeProc`, `nfeProc`, NFS-e **Padrão Nacional** (`NFSe`+`DPS`),
+  com QR Code, `protXXX` e eventos de cancelamento (`procEvento...`, tpEvento 110111).
+- **CIOT/VPO**: devolvem **JSON de integração** no formato real da integradora ANTT.
+- **PDF (pdfmake)**: `dacte.pdf.ts`, `damdfe.pdf.ts`, `danfse.pdf.ts`, `danfe.pdf.ts`,
+  `comprovantes-antt.pdf.ts` — código de barras, QR Code real e marca d'água.
+- **Arquivos**: módulo `arquivos` expõe `GET /documentos/:chave/{xml,pdf,evento,visualizar}`.
+  `visualizar` é uma página HTML de preview (PDF embutido + XML + downloads).
+- Banco ganhou `pdfBase64`, `xmlEvento`, `protocoloCancelamento`.
+- Geradores de XML/PDF são alimentados por objetos ricos montados nos services a
+  partir dos schemas Zod (participante com endereço/IE, itens, componentes, etc.).
 
 ## Modelo de dados
 

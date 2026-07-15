@@ -1,5 +1,100 @@
 # PROGRESS.md
 
+## 2026-07-15 — Numeracao automatica (auto-incremento) dos documentos
+
+### O que foi feito
+- Novo modelo `Contador` (tabela `contadores`) + migration `contadores`.
+- `contadores.repository.ts`: UPSERT atomico (INSERT ... ON CONFLICT ... RETURNING)
+  para `proximo()` e `garantirMinimo()`; helper `resolverNumeroDocumento()`.
+- `numero` virou **opcional** em NF-e/CT-e/MDF-e. Sem numero -> servidor atribui o
+  proximo da sequencia (chave `TIPO|serie|CNPJ`). Com numero -> respeita e ajusta
+  a sequencia (GREATEST) para nao colidir.
+- NFS-e: `nNFSe`/`nDPS`/`nDFSe` agora sequenciais (antes eram aleatorios).
+- Postman: removido o `numero` fixo dos 15 corpos de emissao (demonstra o
+  auto-incremento). README documenta a numeracao.
+
+### Validacao (curl real)
+- CT-e/NF-e/MDF-e sem numero -> 1, 2, 3... ✅
+- CT-e com numero=500 -> usa 500; proximo auto -> 501 ✅
+- NFS-e -> nNFSe/nDPS 1,2... ✅
+
+---
+
+## 2026-07-15 — DACTE mais fiel + logo placeholder
+
+### O que foi feito
+- **DACTE (`dacte.pdf.ts`) reescrito** para ficar bem mais parecido com o real:
+  strip horizontal MODAL|FL|MODELO|SERIE|NUMERO + DATA E HORA no cabecalho;
+  coluna esquerda TIPO CT-E / TIPO SERVICO / IND. GLOBALIZADO / TOMADOR ao lado do
+  codigo de barras; novas faixas OUTRAS CARACTERISTICAS, QTD/PESO/CUBAGEM/VOLUMES,
+  % RED. BC, USO EXCLUSIVO DO EMISSOR e RESERVADO AO FISCO.
+- **Placeholder de logo** (`logoPlaceholder()` em base-pdf) no cabecalho do DACTE
+  (o usuario troca depois pela logo real).
+- **Rodape** de todos os PDFs agora traz o aviso de treinamento, e o
+  DACTE tem uma linha centralizada com o mesmo aviso no fim.
+
+---
+
+## 2026-07-15 — Container no CT-e + vínculo real de CIOT/Vale-Pedágio no MDF-e
+
+### O que foi feito
+- **Container/lacre no CT-e**: `documentos[].containers` e
+  `documentos[].unidadeTransporte` → saem no XML como `infUnidCarga`
+  (tpUnidCarga=1, idUnidCarga, `lacUnidCarga>nLacre`) e `infUnidTransp`, dentro do
+  `infNFe`. Também aparecem nos "Documentos Originários" do DACTE.
+- **CIOT/Vale-Pedágio no MDF-e por referência**: novos campos `ciotRef` e
+  `valePedagioRef`. O service busca o CIOT/VPO emitido e preenche `infCIOT`/`valePed`
+  com os dados reais. **Sem referência → grupos saem em branco** (só `RNTRC`).
+  Corrige o comportamento: o exemplo antigo do Postman tinha CIOT/vale hardcoded.
+- **Postman**: exemplo de MDF-e sem CIOT/vale (blank) + novo "MDF-e com CIOT e
+  Vale-Pedágio vinculados" (usa `ciotRef`/`valePedagioRef`), e novo "CT-e com
+  Container". 50 requests.
+
+### Validação (curl real)
+- MDF-e sem CIOT/VPO → XML sem `infCIOT`/`valePed` (só `RNTRC`). ✅
+- Emitir CIOT+VPO e referenciar no MDF-e → `infCIOT` e `valePed` preenchidos. ✅
+- CT-e com container → `infUnidCarga`/`lacUnidCarga`/`infUnidTransp` no XML. ✅
+
+---
+
+## 2026-07-15 — Documentos como CLONES fiéis dos reais (XML + PDF)
+
+### O que foi feito
+Reescrita da geração de documentos para serem **cópias fiéis** dos oficiais, a
+partir de arquivos reais fornecidos pelo usuário (pasta `Downloads/Documentos
+fiscais`: CT-e, MDF-e, NFS-e com XML+PDF; CIOT e VPO com JSON de integração).
+
+- **XML fiel ao layout oficial**: CT-e (`cteProc`), MDF-e (`mdfeProc` com
+  infANTT/CIOT/valePed/veicTracao/seg), NF-e (`nfeProc`), NFS-e **Padrão
+  Nacional** (`NFSe` + `DPS`) — antes era ABRASF simplificado. Eventos de
+  cancelamento reais (`procEventoCTe`/`procEventoMDFe`/`procEventoNFe`,
+  `tpEvento 110111`; encerramento `110112`). QR Code e `protXXX` inclusos.
+- **CIOT e VPO**: retornam o **JSON de integração** no formato real da
+  integradora ANTT (CIOT com Ciot/Verificador/Senha; VPO com ProtocoloValePedagio).
+- **PDF com a mesma cara**: migrado de PDFKit para **pdfmake**. Novos layouts
+  **DACTE, DAMDFE, DANFSe v1.0, DANFE** + comprovantes CIOT/VPO, com código de
+  barras (da chave), **QR Code real** (lib `qrcode`) e marca d'água diagonal.
+- **Download e preview**: novo módulo `arquivos` com
+  `GET /documentos/:chave/{xml,pdf,evento,visualizar}`. A rota `visualizar` é uma
+  página HTML com o PDF embutido + XML + botões de download.
+- **Banco**: novas colunas `pdfBase64`, `xmlEvento`, `protocoloCancelamento`
+  (migration `arquivos_e_evento`).
+- **Schemas ricos**: participantes com `documento`/`ie`/`endereco`, itens da NF-e,
+  componentes de valor do CT-e, veículo/CIOT/vale-pedágio/seguros do MDF-e, etc.
+- **Postman** refeito: 48 requests, corpos completos, + rotas de download/preview.
+
+### Validação executada (curl real + inspeção visual dos PDFs)
+Todos os 6 documentos emitem com XML/JSON fiel e PDF renderizado (DACTE, DAMDFE e
+DANFSe conferidos visualmente contra os arquivos reais — bateram). Cadeia crítica
+CT-e→MDF-e mantida (528→132→101) e evento `procEventoCTe` (110111) gerado.
+Endpoints de download entregam arquivo com `Content-Disposition` correto
+(XML p/ fiscais, JSON p/ CIOT/VPO) e a página de preview responde 200.
+
+### Dependências
++ `pdfmake@0.2.20`, `qrcode`. PDFKit removido do uso (geradores antigos apagados).
+
+---
+
 ## 2026-07-14
 
 ### O que foi feito

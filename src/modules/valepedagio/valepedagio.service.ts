@@ -1,9 +1,7 @@
 // ─────────────────────────────────────────────
 // Service do Vale-Pedagio Obrigatorio (Lei 10.209/2001 - ANTT).
-// Regras reais implementadas:
-//   - deve ser fornecido ate o momento do embarque (VP-102)
-//   - antecipacao em especie/dinheiro NAO permitida (VP-103)
-//   - responsabilidade do contratante/embarcador
+// Regras reais: fornecer ate o embarque (VP-102), veda especie (VP-103).
+// "Documento" = JSON de retorno da integradora + comprovante PDF.
 // ─────────────────────────────────────────────
 
 import { CATALOGO_VP, CODIGOS_VP, FORMAS_PAGAMENTO_PROIBIDAS } from '../../catalogos/valepedagio'
@@ -13,8 +11,9 @@ import { processarEmissao, RespostaEmissao, RespostaCancelamento } from '../../s
 import { processarCancelamento } from '../../shared/motor/cancelamento'
 import { cnpjValido, cpfOuCnpjValido, somenteDigitos } from '../../shared/utils/validadores'
 import { gerarCodigoValePedagio, gerarProtocolo } from '../../shared/utils/chave-acesso'
-import { montarXmlValePedagio } from '../../shared/xml/gerador-xml'
-import { gerarPdfBase64 } from '../../shared/pdf/gerador-pdf'
+import { dataIso } from '../../shared/xml/base-xml'
+import { montarRetornoVpo } from '../../shared/xml/ciot-vpo'
+import { gerarComprovanteVpo } from '../../shared/pdf/comprovantes-antt.pdf'
 import { DadosEmitirVp, DadosCancelarVp } from './valepedagio.schemas'
 
 function validarVp(dados: DadosEmitirVp): Codigo | null {
@@ -23,18 +22,13 @@ function validarVp(dados: DadosEmitirVp): Codigo | null {
   if (!dados.veiculo.placa || !dados.veiculo.eixos) return CATALOGO_VP[CODIGOS_VP.VEICULO_NAO_INFORMADO]
   if (!dados.rota.origem || !dados.rota.destino) return CATALOGO_VP[CODIGOS_VP.ROTA_NAO_INFORMADA]
   if (dados.valor <= 0) return CATALOGO_VP[CODIGOS_VP.VALOR_INVALIDO]
-
-  // Nao pode antecipar em especie/dinheiro.
-  if (FORMAS_PAGAMENTO_PROIBIDAS.includes(dados.formaPagamento.toUpperCase())) {
-    return CATALOGO_VP[CODIGOS_VP.ESPECIE_NAO_PERMITIDA]
-  }
-
-  // Deve ser fornecido ate o embarque: se a data ja passou, rejeita.
-  if (dados.dataEmbarque && new Date(dados.dataEmbarque).getTime() < Date.now()) {
-    return CATALOGO_VP[CODIGOS_VP.APOS_EMBARQUE]
-  }
-
+  if (FORMAS_PAGAMENTO_PROIBIDAS.includes(dados.formaPagamento.toUpperCase())) return CATALOGO_VP[CODIGOS_VP.ESPECIE_NAO_PERMITIDA]
+  if (dados.dataEmbarque && new Date(dados.dataEmbarque).getTime() < Date.now()) return CATALOGO_VP[CODIGOS_VP.APOS_EMBARQUE]
   return null
+}
+
+function digitos(n: number): string {
+  return String(Math.floor(Math.random() * Math.pow(10, n))).padStart(n, '0')
 }
 
 export async function emitirValePedagio(dados: DadosEmitirVp): Promise<RespostaEmissao> {
@@ -45,39 +39,33 @@ export async function emitirValePedagio(dados: DadosEmitirVp): Promise<RespostaE
     validar: () => validarVp(dados),
     persistir: async (cstat, codigo) => {
       const codigoVp = gerarCodigoValePedagio()
+      const protocoloVp = digitos(20)
       const protocolo = gerarProtocolo()
-      const emitidoEm = new Date()
+      const dhEmi = new Date()
 
-      const xml = montarXmlValePedagio({
-        chaveAcesso: codigoVp,
-        emitenteCnpj: somenteDigitos(dados.contratante.cnpj),
-        contratanteNome: dados.contratante.nome,
-        destinatarioDoc: somenteDigitos(dados.transportador.documento),
-        transportadorNome: dados.transportador.nome,
-        placaVeiculo: dados.veiculo.placa,
+      const retornoJson = montarRetornoVpo({
+        idViagem: Math.floor(Math.random() * 9_000_000) + 1_000_000,
+        valor: dados.valor,
+        protocoloValePedagio: protocoloVp,
+        protocoloRequisicao: Math.floor(Math.random() * 9_000_000),
+        protocoloProcessamento: Math.floor(Math.random() * 900_000),
+        cnpjFornecedor: dados.cnpjFornecedor,
+        numeroDocumento: codigoVp,
+      })
+
+      const pdfBase64 = await gerarComprovanteVpo({
+        codigo: codigoVp,
+        protocoloValePedagio: protocoloVp,
+        dataEmissao: dataIso(dhEmi),
+        contratante: { doc: somenteDigitos(dados.contratante.cnpj), nome: dados.contratante.nome },
+        transportador: { doc: somenteDigitos(dados.transportador.documento), nome: dados.transportador.nome },
+        veiculoPlaca: dados.veiculo.placa,
         eixos: dados.veiculo.eixos,
         origem: dados.rota.origem,
         destino: dados.rota.destino,
-        valorTotal: dados.valor.toFixed(2),
+        valor: dados.valor,
         formaPagamento: dados.formaPagamento,
-        emitidoEm: emitidoEm.toISOString(),
-      })
-
-      const pdfBase64 = await gerarPdfBase64({
-        titulo: 'Vale-Pedagio Obrigatorio (Lei 10.209/2001 - ANTT)',
-        chaveOuId: codigoVp,
-        rotuloChave: 'Codigo do Vale-Pedagio',
-        cstat,
-        motivo: codigo.mensagem,
-        protocolo,
-        campos: [
-          { rotulo: 'Contratante/Embarcador', valor: `${dados.contratante.nome} (${somenteDigitos(dados.contratante.cnpj)})` },
-          { rotulo: 'Transportador', valor: `${dados.transportador.nome} (${somenteDigitos(dados.transportador.documento)})` },
-          { rotulo: 'Veiculo', valor: `${dados.veiculo.placa} - ${dados.veiculo.eixos} eixos` },
-          { rotulo: 'Rota', valor: `${dados.rota.origem} -> ${dados.rota.destino}` },
-          { rotulo: 'Valor', valor: `R$ ${dados.valor.toFixed(2)}` },
-          { rotulo: 'Forma de Pagamento', valor: dados.formaPagamento },
-        ],
+        cnpjFornecedor: dados.cnpjFornecedor,
       })
 
       const documento = await documentosRepo.criar({
@@ -90,17 +78,17 @@ export async function emitirValePedagio(dados: DadosEmitirVp): Promise<RespostaE
         emitenteCnpj: somenteDigitos(dados.contratante.cnpj),
         destinatarioDoc: somenteDigitos(dados.transportador.documento),
         valorTotal: dados.valor,
-        xml,
+        xml: retornoJson,
+        pdfBase64,
         payload: dados as object,
-        emitidoEm,
+        emitidoEm: dhEmi,
       })
 
-      return { documentoId: documento.id, chaveAcesso: codigoVp, protocolo, xml, pdfBase64 }
+      return { documentoId: documento.id, chaveAcesso: codigoVp, protocolo, xml: retornoJson, pdfBase64, dados: { protocoloValePedagio: protocoloVp } }
     },
   })
 }
 
-// Cancela o Vale-Pedagio (sem prazo legal especifico de cancelamento).
 export async function cancelarValePedagio(dados: DadosCancelarVp): Promise<RespostaCancelamento> {
   return processarCancelamento({
     tipo: 'VALEPEDAGIO',
@@ -112,8 +100,8 @@ export async function cancelarValePedagio(dados: DadosCancelarVp): Promise<Respo
     codigoSucesso: CODIGOS_VP.CANCELAMENTO_EFETUADO,
     codigoNaoEncontrado: CODIGOS_VP.NAO_ENCONTRADO,
     codigoJaCancelado: CODIGOS_VP.JA_CANCELADO,
-    codigoPrazoExcedido: CODIGOS_VP.NAO_ENCONTRADO, // sem prazo: nunca e atingido
+    codigoPrazoExcedido: CODIGOS_VP.NAO_ENCONTRADO,
     codigoJustificativaObrigatoria: CODIGOS_VP.NAO_ENCONTRADO,
-    verificarPrazo: () => false, // Vale-Pedagio nao tem prazo legal de cancelamento
+    verificarPrazo: () => false,
   })
 }

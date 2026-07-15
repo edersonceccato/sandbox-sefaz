@@ -1,34 +1,40 @@
 // ─────────────────────────────────────────────
-// Schemas de validacao ESTRUTURAL da NF-e (Zod).
-// Aqui so validamos o formato do payload. As regras fiscais
-// (CNPJ modulo 11, prazo, etc.) ficam no service e viram cStat.
+// Schemas de validacao estrutural da NF-e (Zod) - formato rico.
+// Aceita itens (produtos); se nao vierem, o service cria 1 item com o total.
 // ─────────────────────────────────────────────
 
 import { z } from 'zod'
+import { schemaParticipante } from '../../shared/schemas/comuns'
 
 export const schemaEmitirNfe = z
   .object({
-    emitente: z.object({
-      cnpj: z.string().min(11),
-      nome: z.string().min(1),
-      uf: z.string().length(2).optional(),
-    }),
-    destinatario: z.object({
-      documento: z.string().min(11), // CPF ou CNPJ
-      nome: z.string().min(1),
-    }),
-    naturezaOperacao: z.string().min(1).default('Venda de mercadoria'),
+    emitente: schemaParticipante,
+    destinatario: schemaParticipante,
+    naturezaOperacao: z.string().default('VENDA DE MERCADORIA'),
     serie: z.union([z.string(), z.number()]).default('1'),
-    numero: z.union([z.string(), z.number()]),
-    // finNFe: 1=Normal 2=Complementar 3=Ajuste 4=Devolucao
-    finNFe: z.enum(['1', '2', '3', '4']).default('1'),
+    // Opcional: se nao informado, o servidor atribui o proximo numero (auto-incremento).
+    numero: z.union([z.string(), z.number()]).optional(),
+    finNFe: z.enum(['1', '2', '3', '4']).default('1'), // 1=Normal 2=Complementar 3=Ajuste 4=Devolucao
+    itens: z
+      .array(
+        z.object({
+          codigo: z.string().optional(),
+          descricao: z.string().min(1),
+          ncm: z.string().optional(),
+          cfop: z.string().optional(),
+          unidade: z.string().optional(),
+          quantidade: z.number().optional(),
+          valorUnitario: z.number().optional(),
+          valorTotal: z.number().optional(),
+        }),
+      )
+      .optional(),
     valorTotal: z.number().nonnegative(),
-    // Obrigatoria quando finNFe = 2 (Complementar): chave da NF-e referenciada.
     chaveReferenciada: z.string().optional(),
-    // Forca qualquer codigo do catalogo da NF-e (treinamento).
+    informacoesComplementares: z.string().optional(),
     _simular: z.union([z.string(), z.number()]).optional(),
   })
-  .refine((d) => d.finNFe !== '2' || (d.chaveReferenciada && d.chaveReferenciada.length === 44), {
+  .refine((d) => d.finNFe !== '2' || (d.chaveReferenciada && d.chaveReferenciada.replace(/\D/g, '').length === 44), {
     message: 'NF-e Complementar (finNFe=2) exige chaveReferenciada de 44 digitos',
     path: ['chaveReferenciada'],
   })
@@ -36,9 +42,8 @@ export const schemaEmitirNfe = z
 export type DadosEmitirNfe = z.infer<typeof schemaEmitirNfe>
 
 export const schemaCancelarNfe = z.object({
-  chaveAcesso: z.string().length(44),
+  chaveAcesso: z.string().min(44),
   justificativa: z.string().optional(),
   _simular: z.union([z.string(), z.number()]).optional(),
 })
-
 export type DadosCancelarNfe = z.infer<typeof schemaCancelarNfe>

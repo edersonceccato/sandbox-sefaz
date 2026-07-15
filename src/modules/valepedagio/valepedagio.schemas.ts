@@ -24,6 +24,7 @@ export const schemaEmitirVp = z.object({
   valor: z.number().nonnegative(),
   // Regra: nada em especie/dinheiro (apenas modelos habilitados pela ANTT).
   formaPagamento: z.string().min(1),
+  cnpjFornecedor: z.string().optional(), // fornecedor habilitado (ex.: Sem Parar)
   // Deve ser fornecido ate o embarque. Se informado e ja passou -> rejeita.
   dataEmbarque: z.string().datetime().optional(),
   _simular: z.string().optional(),

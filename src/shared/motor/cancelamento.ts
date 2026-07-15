@@ -45,6 +45,9 @@ interface OpcoesCancelamento {
   // Callback opcional: valida estado/dependencias antes do prazo.
   // Retorna o Codigo de rejeicao ou null se estiver tudo certo.
   verificacaoExtra?: (documento: DocumentoComVinculos) => Promise<Codigo | null> | Codigo | null
+  // Callback opcional: monta o XML do evento de cancelamento (procEvento...)
+  // para ser guardado. Recebe o documento, o protocolo do evento e a data.
+  gerarEventoXml?: (documento: DocumentoComVinculos, protocolo: string, dhEvento: Date) => string
 }
 
 export async function processarCancelamento(opcoes: OpcoesCancelamento): Promise<RespostaCancelamento> {
@@ -91,14 +94,19 @@ export async function processarCancelamento(opcoes: OpcoesCancelamento): Promise
   const cstat = simulado?.cstat ?? opcoes.codigoSucesso
   const codigo = catalogo[cstat]
   const protocolo = gerarProtocolo()
+  const dhEvento = new Date()
+
+  // Monta o XML do evento de cancelamento (procEvento...) se houver gerador.
+  const xmlEvento = opcoes.gerarEventoXml ? opcoes.gerarEventoXml(documento, protocolo, dhEvento) : null
 
   await documentosRepo.atualizar(documento.id, {
     status: 'CANCELADO',
     cstat,
     motivo: codigo.mensagem,
-    canceladoEm: new Date(),
+    canceladoEm: dhEvento,
     justificativaCancelamento: opcoes.justificativa ?? null,
-    protocolo,
+    protocoloCancelamento: protocolo,
+    xmlEvento,
   })
 
   return { sucesso: true, cstat, mensagem: codigo.mensagem, protocolo, aviso: AVISO_TREINAMENTO }

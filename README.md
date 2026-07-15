@@ -4,11 +4,20 @@ API backend que **simula** um emissor de documentos fiscais e de transporte para
 **AMBIENTE DE TREINAMENTO**. Ela **nunca** fala com SEFAZ, prefeitura, ANTT ou
 qualquer webservice oficial. O sistema cliente manda os dados, a API responde
 como se fosse o emissor real (mesmos códigos de status/rejeição, mesmas regras de
-prazo e as mesmas dependências entre documentos) e devolve **XML + PDF simulados**.
+prazo e as mesmas dependências entre documentos) e devolve **XML/JSON e PDF
+clones dos documentos oficiais**:
+
+- **XML fiel** ao layout oficial: `cteProc`, `mdfeProc`, `nfeProc` e a NFS-e
+  Nacional (`NFSe` + `DPS`), com `protCTe`/`protNFe`, QR Code e eventos de
+  cancelamento (`procEventoCTe` etc.). CIOT e Vale-Pedágio devolvem o **JSON de
+  integração** no formato das integradoras da ANTT.
+- **PDF com a mesma cara** dos documentos reais: **DACTE, DAMDFE, DANFSe v1.0 e
+  DANFE**, mais comprovantes de CIOT e Vale-Pedágio — com código de barras, QR
+  Code e a marca d'água diagonal de treinamento.
 
 > ⚠️ **NADA DISSO TEM VALOR FISCAL OU LEGAL.** Todo XML e PDF trazem a marca
-> `AMBIENTE DE TREINAMENTO - SEM VALOR FISCAL`. O ambiente fiscal informado é
-> sempre `tpAmb = 2` (homologação).
+> `AMBIENTE DE TREINAMENTO - SEM VALOR FISCAL`. O ambiente é sempre `tpAmb = 2`
+> (homologação) e o XML **não** é assinado digitalmente.
 
 ---
 
@@ -19,7 +28,7 @@ prazo e as mesmas dependências entre documentos) e devolve **XML + PDF simulado
 | **NF-e** (mod. 55) | ✅ | ✅ (24h) | Finalidade Complementar (`finNFe=2`) exige NF-e referenciada |
 | **CT-e** (mod. 57) | ✅ | ✅ (7 dias) | Todos os `tpCTe` e `tpServico`; **bloqueio por MDF-e ativo (528)** |
 | **MDF-e** (mod. 58) | ✅ | ✅ (24h) | **Encerramento (132)** + vínculo com CT-e/NF-e transportados |
-| **NFS-e** (ABRASF) | ✅ | ✅ (30d, configurável) | Padrão ABRASF (aproximação — ver seção Fontes) |
+| **NFS-e** (Nacional) | ✅ | ✅ (30d, configurável) | Padrão Nacional (SEFIN/SPED): `NFSe` + `DPS`, DANFSe v1.0 |
 | **CIOT** (ANTT) | ✅ | ✅ (até 24h antes do início) | **Frete abaixo do piso mínimo bloqueia a geração** |
 | **Vale-Pedágio** (ANTT) | ✅ | ✅ | Não permite pagamento em espécie; até o embarque |
 
@@ -35,7 +44,7 @@ prazo e as mesmas dependências entre documentos) e devolve **XML + PDF simulado
 - **Fastify** (servidor HTTP)
 - **Prisma** (ORM) + **PostgreSQL externo** (você fornece a `DATABASE_URL`)
 - **Zod** (validação de payload)
-- **PDFKit** (geração dos PDFs simulados)
+- **pdfmake** (geração dos PDFs — DACTE/DAMDFE/DANFSe/DANFE) + **qrcode** (QR Code)
 - **PM2** (gerenciamento de processo — `ecosystem.config.js`)
 
 ---
@@ -139,6 +148,48 @@ curl -X POST http://localhost:3333/nfe/emitir -H 'Content-Type: application/json
 Para ver todos os códigos disponíveis de um documento:
 `GET /catalogos/:tipo` (ex.: `/catalogos/cte`).
 
+### Numeração automática dos documentos
+
+O campo `numero` (nNF/nCT/nMDF) é **opcional**. Se você **não informar**, o
+servidor atribui o **próximo número sequencial** automaticamente — uma sequência
+por **tipo + série + CNPJ do emitente** (ex.: a 1ª CT-e série 1 daquele CNPJ vira
+`1`, a 2ª vira `2`, e assim por diante). O número entra na chave de acesso.
+
+- Se você **informar** um `numero`, ele é respeitado e a sequência é ajustada para
+  não colidir (informar `500` faz o próximo automático virar `501`).
+- A NFS-e numera `nNFSe` e `nDPS` do mesmo jeito (sequencial por prestador).
+- A numeração é atômica no banco (tabela `contadores`), segura sob emissões
+  concorrentes.
+
+---
+
+## Como pegar o XML e o PDF (para o ERP salvar e para você baixar)
+
+Há duas formas — use a que encaixar no seu fluxo:
+
+1. **Direto na resposta da emissão** (bom para o ERP salvar programaticamente):
+   o JSON de emissão já traz `xml` (string) e `pdfBase64` (base64). O ERP grava
+   `xml` num `.xml` e o `pdfBase64` decodificado num `.pdf`.
+
+2. **Endpoints de arquivo** (bom para baixar na máquina / ver preview):
+   - `GET /documentos/:chave/pdf` → abre o PDF no navegador; `?download=1` baixa.
+   - `GET /documentos/:chave/xml` → baixa o `.xml` (ou `.json` para CIOT/VPO), já
+     com o cabeçalho `Content-Disposition: attachment`.
+   - `GET /documentos/:chave/visualizar` → **página de preview**: abre no
+     navegador com o PDF embutido, o XML ao lado e botões para baixar os dois.
+
+```bash
+# Salvar os arquivos na máquina via curl:
+curl -o cte.pdf "http://localhost:3333/documentos/<chave>/pdf?download=1"
+curl -o cte.xml "http://localhost:3333/documentos/<chave>/xml"
+# Ou só abrir no navegador:
+#   http://localhost:3333/documentos/<chave>/visualizar
+```
+
+`:chave` é a chave de 44 dígitos (NF-e/CT-e/MDF-e), a chave de 50 dígitos da
+NFS-e, o número do CIOT ou o código do Vale-Pedágio — todos retornados no campo
+`chaveAcesso` da emissão.
+
 ---
 
 ## Endpoints
@@ -160,12 +211,20 @@ Para ver todos os códigos disponíveis de um documento:
 | POST | `/vale-pedagio/emitir` | Emite Vale-Pedágio |
 | POST | `/vale-pedagio/cancelar` | Cancela Vale-Pedágio |
 
+### Arquivos (download e preview)
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET | `/documentos/:chave/xml` | Baixa o **XML** (ou **JSON**, no caso de CIOT/VPO) como arquivo |
+| GET | `/documentos/:chave/pdf` | Abre o **PDF** no navegador (`?download=1` força o download) |
+| GET | `/documentos/:chave/evento` | Baixa o XML do **evento de cancelamento** (se houver) |
+| GET | `/documentos/:chave/visualizar` | **Página de preview** (HTML): mostra o PDF embutido, o XML e botões para baixar tudo na sua máquina |
+
 ### Consulta / apoio
 | Método | Rota | Descrição |
 |--------|------|-----------|
 | GET | `/` | Health check |
 | GET | `/documentos?tipo=CTE` | Lista documentos emitidos |
-| GET | `/documentos/:chave` | Consulta um documento |
+| GET | `/documentos/:chave` | Consulta um documento (JSON com xml, pdf, status...) |
 | GET | `/catalogos` | Lista os catálogos |
 | GET | `/catalogos/:tipo` | Todos os códigos de um documento |
 
@@ -173,13 +232,22 @@ Para ver todos os códigos disponíveis de um documento:
 
 ## Payloads de exemplo por documento
 
+Os exemplos abaixo são **resumidos** (só o mínimo). A coleção Postman
+(`postman/`) traz os corpos **completos**, com endereço, IE, IBGE, componentes de
+valor, seguro, CIOT, vale-pedágio etc. — a mesma base que a SEFAZ/ANTT pedem.
+
+Os participantes seguem o formato rico `{ "documento": "<CPF/CNPJ>", "nome": "...",
+"ie": "...", "endereco": { "logradouro", "numero", "bairro", "codMunicipio",
+"municipio", "uf", "cep", "fone" } }` (tudo além de `documento`/`nome` é opcional).
+
 ### NF-e — emissão
 ```json
 {
-  "emitente": { "cnpj": "11222333000181", "nome": "Transportadora Treino LTDA", "uf": "SP" },
+  "emitente": { "documento": "11222333000181", "nome": "Empresa Treino LTDA", "endereco": { "uf": "SP" } },
   "destinatario": { "documento": "52998224725", "nome": "Cliente Exemplo" },
-  "naturezaOperacao": "Venda de mercadoria",
-  "serie": 1, "numero": 1001, "finNFe": "1", "valorTotal": 1500.50
+  "naturezaOperacao": "VENDA DE MERCADORIA", "serie": 1, "numero": 1001, "finNFe": "1",
+  "itens": [ { "descricao": "PRODUTO A", "ncm": "84714900", "cfop": "5102", "unidade": "UN", "quantidade": 2, "valorUnitario": 750.25, "valorTotal": 1500.50 } ],
+  "valorTotal": 1500.50
 }
 ```
 NF-e Complementar: `"finNFe": "2"` + `"chaveReferenciada": "<44 dígitos>"`.
@@ -187,37 +255,82 @@ NF-e Complementar: `"finNFe": "2"` + `"chaveReferenciada": "<44 dígitos>"`.
 ### CT-e — emissão
 ```json
 {
-  "emitente": { "cnpj": "11222333000181", "nome": "Transportadora", "uf": "SP" },
+  "emitente": { "documento": "11222333000181", "nome": "Transportadora", "endereco": { "uf": "SP" } },
   "remetente": { "documento": "11222333000181", "nome": "Remetente" },
   "destinatario": { "documento": "52998224725", "nome": "Destinatario" },
-  "tomador": "remetente",
-  "tpCTe": "0", "tpServico": "0",
-  "serie": 1, "numero": 2001, "valorTotal": 800.00
+  "tomador": "destinatario", "tpCTe": "0", "tpServico": "0", "serie": 1, "numero": 2001,
+  "inicioPrestacao": { "uf": "SP", "municipio": "GUARULHOS", "codMunicipio": "3518800" },
+  "terminoPrestacao": { "uf": "MT", "municipio": "VARZEA GRANDE", "codMunicipio": "5108402" },
+  "valorTotal": 800.00,
+  "componentes": [ { "nome": "VALOR FRETE", "valor": 800.00 } ],
+  "carga": { "produtoPredominante": "OUTROS", "pesoKg": 15000, "valorCarga": 200000 },
+  "documentos": [ { "tipo": "NFE", "chave": "<44 dígitos da NF-e>" } ]
 }
 ```
 Complemento/Anulação/Substituto (`tpCTe` 1/2/3): informe `chaveReferenciada`.
 
+**Container / lacre no CT-e:** informe `containers` (e opcionalmente
+`unidadeTransporte`) dentro de cada documento transportado. No XML sai como
+`infUnidCarga` (dentro do `infNFe`):
+```json
+"documentos": [
+  {
+    "tipo": "NFE", "chave": "<44 dígitos>",
+    "containers": [ { "numero": "MSKU1234567", "lacres": ["ABC12345", "XYZ98765"] } ],
+    "unidadeTransporte": { "tipo": "1", "id": "CARRETA-ABC1D23" }
+  }
+]
+```
+```xml
+<infNFe><chave>...</chave>
+  <infUnidCarga><tpUnidCarga>1</tpUnidCarga><idUnidCarga>MSKU1234567</idUnidCarga>
+    <lacUnidCarga><nLacre>ABC12345</nLacre></lacUnidCarga></infUnidCarga>
+</infNFe>
+```
+`tpUnidCarga`: 1=Container · 2=ULD · 3=Pallet · 4=Outros.
+
 ### MDF-e — emissão
 ```json
 {
-  "emitente": { "cnpj": "11222333000181", "nome": "Transportadora", "uf": "SP" },
-  "serie": 1, "numero": 3001, "modal": "1", "ufInicio": "SP", "ufFim": "RJ",
-  "documentos": [ { "tipo": "CTE", "chave": "<44 dígitos do CT-e>" } ]
+  "emitente": { "documento": "11222333000181", "nome": "Transportadora", "endereco": { "uf": "SP" } },
+  "serie": 1, "numero": 3001, "modal": "1", "ufInicio": "SP", "ufFim": "MT",
+  "documentos": [ { "tipo": "CTE", "chave": "<44 dígitos do CT-e>", "codMunDescarga": "5108402", "municipioDescarga": "VARZEA GRANDE" } ],
+  "veiculo": { "placa": "ABC1D23", "renavam": "12345678900", "condutor": { "nome": "Motorista", "cpf": "52998224725" } },
+  "ciotRef": "<número do CIOT já emitido>",
+  "valePedagioRef": "<código do Vale-Pedágio já emitido>",
+  "seguros": [ { "seguradora": "EXEMPLO", "apolice": "0000000001", "averbacao": "0000000001" } ],
+  "pesoKg": 15855, "valorCarga": 219241.86, "inicioViagem": "2026-07-14T17:27:33Z"
 }
 ```
 Encerramento: `POST /mdfe/encerrar` com `{ "chaveAcesso": "<44 dígitos>" }`.
 
-### NFS-e — emissão
+**Fluxo por pedido — uma única emissão de MDF-e:** o cara emite o **CIOT**
+(`/ciot/emitir`), o **Vale-Pedágio** (`/vale-pedagio/emitir`) e o(s) **CT-e**
+(`/cte/emitir`), e depois faz **uma só chamada** `/mdfe/emitir` mandando tudo que
+quer vincular de uma vez:
+
+- os CT-e/NF-e transportados em `documentos[]`;
+- o CIOT em `ciotRef` (número do CIOT emitido);
+- o Vale-Pedágio em `valePedagioRef` (código do VPO emitido).
+
+O sistema busca o CIOT/VPO referenciados e preenche os grupos `infCIOT` / `valePed`
+do XML com os dados reais deles. **Não existe "MDF-e vinculado ao CT-e" e
+"MDF-e vinculado ao CIOT" separados — é uma emissão só**, e você vincula o que
+quiser. Se não referenciar CIOT/VPO, esses grupos simplesmente **não saem** no XML
+(o `infANTT` fica só com o `RNTRC`) — nada é inventado. (Há ainda os campos manuais
+`ciot`/`valePedagio` para uso avançado, mas o recomendado é referenciar.)
+
+### NFS-e (Nacional) — emissão
 ```json
 {
-  "prestador": { "cnpj": "11222333000181", "nome": "Prestador", "inscricaoMunicipal": "123456" },
+  "prestador": { "documento": "11222333000181", "nome": "Prestador LTDA", "inscricaoMunicipal": "123456", "optanteSimples": true, "endereco": { "uf": "SC" } },
   "tomador": { "documento": "52998224725", "nome": "Tomador" },
-  "itemListaServico": "14.01",
-  "discriminacao": "Servico de transporte rodoviario de cargas",
-  "aliquota": 5, "valorTotal": 300.00, "codigoMunicipio": "3550308"
+  "municipio": "Itajai", "codMunicipio": "4208203", "serieDps": "1001",
+  "servico": { "codTribNacional": "160201", "descricaoTributacao": "Outros servicos de transporte", "descricao": "TRANSPORTE RODOVIARIO DE CARGA" },
+  "valores": { "valorServico": 4853.65, "aliquota": 2, "issRetido": false }
 }
 ```
-O cancelamento usa `chaveAcesso = "<numero>-<codigoVerificacao>"` (retornado na emissão).
+O cancelamento usa `chaveAcesso = "<chave de 50 dígitos>"` (retornada na emissão).
 
 ### CIOT — emissão
 ```json
@@ -263,17 +376,20 @@ apenas emitido/autorizado).
 
 ## Coleção Postman
 
-Importe `postman/sandbox-sefaz.postman_collection.json`. Ela vem com:
-- Todas as rotas, agrupadas por documento, **com os corpos já preenchidos**
-  usando a mesma base que a SEFAZ/ANTT esperam (CNPJ/CPF válidos por módulo 11).
+Importe `postman/sandbox-sefaz.postman_collection.json` (7 pastas, 48 requests). Vem com:
+- Todas as rotas (emissão, cancelamento, download de XML/PDF e preview), agrupadas
+  por documento, **com os corpos já preenchidos** com todos os campos que a
+  SEFAZ/ANTT pedem (CNPJ/CPF válidos por módulo 11).
 - Scripts de teste que **capturam automaticamente** a chave/identificador de cada
-  emissão em variáveis de coleção (`chaveNfe`, `chaveCte`, `chaveMdfe`, `idNfse`,
-  `ciot`, `codigoVp`), para os cancelamentos rodarem em sequência.
+  emissão em variáveis de coleção (`chaveNfe`, `chaveCte`, `chaveMdfe`,
+  `chaveNfse`, `ciot`, `codigoVp`), para os cancelamentos e downloads rodarem em
+  sequência.
 
 **Fluxo sugerido:** rode as pastas de cima para baixo. Para o cenário crítico,
 rode `CT-e → Emitir CT-e Normal`, depois `MDF-e → Emitir MDF-e`, depois
 `CT-e → Cancelar CT-e` (vai dar 528), `MDF-e → Encerrar MDF-e`, e de novo
-`CT-e → Cancelar CT-e` (agora 101).
+`CT-e → Cancelar CT-e` (agora 101). Depois `CT-e → Preview no navegador` para ver
+o DACTE e baixar o XML/PDF.
 
 ---
 
@@ -287,7 +403,7 @@ de cada catálogo e o que ficou como **aproximação**.
 | **NF-e** (`cStat`) | Tabela pública replicada pela biblioteca open-source [`nfephp-org/sped-nfe`](https://github.com/nfephp-org/sped-nfe) (`storage/cstat.json`). | Base real da tabela oficial da SEFAZ. |
 | **CT-e** (`cStat`) | Mesma família SEFAZ. Códigos-chave confirmados em fontes públicas: **528** "Vedado o cancelamento, existe MDF-e Autorizado para o CT-e", **501** (prazo de anulação 60 dias), **220** (prazo de cancelamento). | Subconjunto dos códigos mais usados. |
 | **MDF-e** (`cStat`) | Mesma família SEFAZ. Confirmado publicamente: **132** "Encerramento de MDF-e homologado". | Subconjunto dos códigos mais usados. |
-| **NFS-e** | Padrão **ABRASF** (série `E` de erro, `L` de alerta). | ⚠️ **APROXIMAÇÃO.** Não existe tabela **nacional** única de NFS-e — cada prefeitura define a sua. Usamos o ABRASF por ser o mais adotado. Os marcadores de sucesso `A000`/`A001` são **próprios deste sandbox** (o ABRASF não usa código numérico de sucesso, retorna o XML da `CompNfse`). |
+| **NFS-e** | Layout do **Padrão Nacional** (SEFIN Nacional / SPED): XML `NFSe` + `DPS` e **DANFSe v1.0**, replicados de uma NFS-e nacional real. Catálogo de erros na série `E` do **ABRASF**. | ⚠️ **APROXIMAÇÃO nos códigos de erro.** O layout (XML/DANFSe) segue o Padrão Nacional real. Já a tabela de **códigos de erro** não é nacional única — usamos a série `E` do ABRASF. Os marcadores de sucesso `A000`/`A001` são **próprios deste sandbox** (o padrão devolve o XML da nota, sem código numérico de sucesso). |
 | **CIOT** (ANTT) | Regras reais da **Resolução ANTT nº 6.078 / Portaria SUROC nº 16/2026**: CIOT obrigatório para todo transporte remunerado; **frete abaixo do piso mínimo bloqueia a geração**; cancelamento até **24h antes do início**; encerramento em até 5 dias. | ⚠️ **APROXIMAÇÃO nos códigos.** A ANTT **não** publica tabela numérica de status como a SEFAZ. Os códigos `CIOT-xxx` são marcadores **deste sandbox**; as **regras** que eles representam são reais. |
 | **Vale-Pedágio** (ANTT) | **Lei nº 10.209/2001** + regulamentação ANTT (Lei 10.561/2002): obrigatório no transporte de carga; responsabilidade do embarcador; fornecido **até o embarque**; **vedada antecipação em espécie**; multa de R$ 3.000/veículo/viagem. | ⚠️ **APROXIMAÇÃO nos códigos.** Sem tabela numérica oficial. Os códigos `VP-xxx` são marcadores **deste sandbox**; as **regras** são reais. |
 
@@ -306,12 +422,13 @@ src/
   config/           # leitura/validação do .env
   database/         # cliente Prisma (singleton)
   modules/          # um módulo por documento (routes, schemas, service)
-    nfe/ cte/ mdfe/ nfse/ ciot/ valepedagio/ consulta/
+    nfe/ cte/ mdfe/ nfse/ ciot/ valepedagio/ consulta/ arquivos/
   shared/
     motor/          # motor comum de emissão e cancelamento (+ _simular)
-    xml/            # geração de XML (tags oficiais, simplificado)
-    pdf/            # geração de PDF com marca d'água de treinamento
+    xml/            # geração de XML fiel (cte.xml, mdfe.xml, nfse.xml, nfe.xml, ciot-vpo)
+    pdf/            # geração de PDF com pdfmake (dacte, damdfe, danfse, danfe, comprovantes-antt)
     repositorio/    # acesso ao banco (repository genérico)
+    schemas/        # fragmentos Zod compartilhados (endereço, participante)
     utils/          # validadores (CNPJ/CPF/chave), datas, UF
     erros/          # erros HTTP padronizados
   app.ts            # montagem do Fastify + rotas

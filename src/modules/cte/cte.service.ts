@@ -1,35 +1,37 @@
 // ─────────────────────────────────────────────
 // Service do CT-e (modelo 57).
-// Destaques das regras reais:
+// Regras reais:
 //   - prazo de cancelamento: 7 dias (168h)
 //   - so cancela se o MDF-e vinculado ja estiver ENCERRADO;
 //     se houver MDF-e AUTORIZADO (ativo) -> bloqueia com cStat 528
 //   - Complemento/Anulacao/Substituto exigem CT-e referenciado existente
+// Gera XML fiel (cteProc) + DACTE (pdfmake).
 // ─────────────────────────────────────────────
 
-import { CATALOGO_CTE, CODIGOS_CTE, TIPOS_CTE, TIPOS_SERVICO_CTE } from '../../catalogos/cte'
+import { CATALOGO_CTE, CODIGOS_CTE } from '../../catalogos/cte'
 import { Codigo } from '../../catalogos/tipos'
 import { ambiente } from '../../config/ambiente'
 import { documentosRepo } from '../../shared/repositorio/documentos.repository'
 import { processarEmissao, RespostaEmissao, RespostaCancelamento } from '../../shared/motor/motor'
 import { processarCancelamento } from '../../shared/motor/cancelamento'
 import { cnpjValido, somenteDigitos } from '../../shared/utils/validadores'
-import { gerarChaveAcesso, gerarProtocolo } from '../../shared/utils/chave-acesso'
+import { gerarChaveComPartes, gerarProtocolo } from '../../shared/utils/chave-acesso'
+import { resolverNumeroDocumento } from '../../shared/repositorio/contadores.repository'
 import { codigoUfPorSigla } from '../../shared/utils/uf'
-import { montarXmlCte } from '../../shared/xml/gerador-xml'
-import { gerarPdfBase64 } from '../../shared/pdf/gerador-pdf'
+import { dataHoraSefaz } from '../../shared/xml/base-xml'
+import { montarXmlCte, montarXmlEventoCancelamentoCte, DadosCteXml } from '../../shared/xml/cte.xml'
+import { gerarDacte } from '../../shared/pdf/dacte.pdf'
+import { participanteParaXml } from '../../shared/schemas/comuns'
 import { DadosEmitirCte, DadosCancelarCte } from './cte.schemas'
 
 // Validacao fiscal do CT-e. Retorna Codigo de rejeicao ou null.
 async function validarCte(dados: DadosEmitirCte): Promise<Codigo | null> {
-  if (!cnpjValido(dados.emitente.cnpj)) return CATALOGO_CTE[CODIGOS_CTE.CNPJ_EMITENTE_INVALIDO]
+  if (!cnpjValido(dados.emitente.documento)) return CATALOGO_CTE[CODIGOS_CTE.CNPJ_EMITENTE_INVALIDO]
 
-  // Tipos que dependem de um CT-e referenciado: confere se ele existe na base.
   if (dados.tpCTe !== '0') {
     const referenciado = dados.chaveReferenciada
-      ? await documentosRepo.buscarPorChave(dados.chaveReferenciada)
+      ? await documentosRepo.buscarPorChave(somenteDigitos(dados.chaveReferenciada))
       : null
-
     if (!referenciado || referenciado.tipo !== 'CTE') {
       if (dados.tpCTe === '1') return CATALOGO_CTE[CODIGOS_CTE.COMPLEMENTO_SEM_REFERENCIA]
       if (dados.tpCTe === '2') return CATALOGO_CTE[CODIGOS_CTE.ANULACAO_SEM_REFERENCIA]
@@ -37,8 +39,54 @@ async function validarCte(dados: DadosEmitirCte): Promise<Codigo | null> {
       return CATALOGO_CTE[CODIGOS_CTE.REFERENCIA_INEXISTENTE]
     }
   }
-
   return null
+}
+
+// Monta o objeto rico consumido pelo XML e pelo DACTE.
+function montarDadosCte(dados: DadosEmitirCte, chave: string, cUF: string, cDV: string, cCod: string, protocolo: string, dhEmi: Date, cstat: string, xMotivo: string): DadosCteXml {
+  const emit = participanteParaXml(dados.emitente)!
+  return {
+    chave,
+    cUF,
+    cCT: cCod,
+    cDV,
+    cfop: dados.cfop,
+    natOp: dados.naturezaOperacao,
+    serie: dados.serie,
+    numero: dados.numero,
+    dhEmi: dataHoraSefaz(dhEmi),
+    tpCTe: dados.tpCTe,
+    tpServico: dados.tpServico,
+    xMunIni: dados.inicioPrestacao?.municipio,
+    cMunIni: dados.inicioPrestacao?.codMunicipio,
+    ufIni: dados.inicioPrestacao?.uf ?? emit.endereco?.uf,
+    xMunFim: dados.terminoPrestacao?.municipio,
+    cMunFim: dados.terminoPrestacao?.codMunicipio,
+    ufFim: dados.terminoPrestacao?.uf,
+    xObs: dados.observacoes,
+    emit,
+    rem: participanteParaXml(dados.remetente),
+    exped: participanteParaXml(dados.expedidor),
+    receb: participanteParaXml(dados.recebedor),
+    dest: participanteParaXml(dados.destinatario),
+    vTPrest: dados.valorTotal,
+    vRec: dados.valorTotal,
+    componentes: dados.componentes,
+    cstIcms: dados.icms?.cst,
+    vBC: dados.icms?.vBC,
+    pICMS: dados.icms?.pICMS,
+    vICMS: dados.icms?.vICMS,
+    vCarga: dados.carga?.valorCarga,
+    produtoPredominante: dados.carga?.produtoPredominante,
+    qCarga: dados.carga?.pesoKg,
+    documentos: dados.documentos?.map((x) => ({ tipo: x.tipo, chave: x.chave ? somenteDigitos(x.chave) : undefined, numero: x.numero, containers: x.containers, unidadeTransporte: x.unidadeTransporte })),
+    rntrc: dados.rntrc,
+    chaveReferenciada: dados.chaveReferenciada ? somenteDigitos(dados.chaveReferenciada) : undefined,
+    protocolo,
+    dhRecbto: dataHoraSefaz(dhEmi),
+    cstat,
+    xMotivo,
+  }
 }
 
 export async function emitirCte(dados: DadosEmitirCte): Promise<RespostaEmissao> {
@@ -48,61 +96,23 @@ export async function emitirCte(dados: DadosEmitirCte): Promise<RespostaEmissao>
     codigoSucessoPadrao: CODIGOS_CTE.AUTORIZADO,
     validar: () => validarCte(dados),
     persistir: async (cstat, codigo) => {
-      const cUF = codigoUfPorSigla(dados.emitente.uf)
-      const chaveAcesso = gerarChaveAcesso({
-        cUF,
-        cnpj: dados.emitente.cnpj,
-        modelo: '57',
-        serie: dados.serie,
-        numero: dados.numero,
-      })
+      const cUF = codigoUfPorSigla(dados.emitente.endereco?.uf ?? dados.inicioPrestacao?.uf)
+      const emitCnpj = somenteDigitos(dados.emitente.documento)
+      // Numero auto-incremento por (tipo | serie | CNPJ emitente).
+      const numero = await resolverNumeroDocumento(`CTE|${dados.serie}|${emitCnpj}`, dados.numero)
+      const dadosNum = { ...dados, numero }
+      const { chave, cDV, cCod } = gerarChaveComPartes({ cUF, cnpj: dados.emitente.documento, modelo: '57', serie: dados.serie, numero })
       const protocolo = gerarProtocolo()
-      const emitidoEm = new Date()
+      const dhEmi = new Date()
 
-      const xml = montarXmlCte({
-        chaveAcesso,
-        cUF,
-        serie: dados.serie,
-        numero: dados.numero,
-        tpCTe: dados.tpCTe,
-        tpServico: dados.tpServico,
-        emitenteCnpj: somenteDigitos(dados.emitente.cnpj),
-        emitenteNome: dados.emitente.nome,
-        remetenteDoc: somenteDigitos(dados.remetente.documento),
-        remetenteNome: dados.remetente.nome,
-        destinatarioDoc: somenteDigitos(dados.destinatario.documento),
-        destinatarioNome: dados.destinatario.nome,
-        valorTotal: dados.valorTotal.toFixed(2),
-        chaveReferenciada: dados.chaveReferenciada,
-        protocolo,
-        cstat,
-        motivo: codigo.mensagem,
-        emitidoEm: emitidoEm.toISOString(),
-      })
-
-      const pdfBase64 = await gerarPdfBase64({
-        titulo: 'CT-e - Conhecimento de Transporte Eletronico (modelo 57)',
-        chaveOuId: chaveAcesso,
-        rotuloChave: 'Chave de Acesso',
-        cstat,
-        motivo: codigo.mensagem,
-        protocolo,
-        campos: [
-          { rotulo: 'Tipo do CT-e', valor: `${dados.tpCTe} - ${TIPOS_CTE[dados.tpCTe]}` },
-          { rotulo: 'Tipo de Servico', valor: `${dados.tpServico} - ${TIPOS_SERVICO_CTE[dados.tpServico]}` },
-          { rotulo: 'Emitente', valor: `${dados.emitente.nome} (${somenteDigitos(dados.emitente.cnpj)})` },
-          { rotulo: 'Remetente', valor: `${dados.remetente.nome} (${somenteDigitos(dados.remetente.documento)})` },
-          { rotulo: 'Destinatario', valor: `${dados.destinatario.nome} (${somenteDigitos(dados.destinatario.documento)})` },
-          { rotulo: 'Tomador', valor: dados.tomador },
-          { rotulo: 'Valor da Prestacao', valor: `R$ ${dados.valorTotal.toFixed(2)}` },
-          { rotulo: 'CT-e Referenciado', valor: dados.chaveReferenciada },
-        ],
-      })
+      const dadosCte = montarDadosCte(dadosNum, chave, cUF, cDV, cCod, protocolo, dhEmi, cstat, codigo.mensagem)
+      const xml = montarXmlCte(dadosCte)
+      const pdfBase64 = await gerarDacte(dadosCte)
 
       const documento = await documentosRepo.criar({
         tipo: 'CTE',
-        chaveAcesso,
-        numero: String(dados.numero),
+        chaveAcesso: chave,
+        numero,
         serie: String(dados.serie),
         status: 'AUTORIZADO',
         cstat,
@@ -110,25 +120,25 @@ export async function emitirCte(dados: DadosEmitirCte): Promise<RespostaEmissao>
         protocolo,
         tpCTe: dados.tpCTe,
         tpServico: dados.tpServico,
-        emitenteCnpj: somenteDigitos(dados.emitente.cnpj),
+        emitenteCnpj: somenteDigitos(dados.emitente.documento),
         destinatarioDoc: somenteDigitos(dados.destinatario.documento),
         valorTotal: dados.valorTotal,
         xml,
+        pdfBase64,
         payload: dados as object,
-        emitidoEm,
+        emitidoEm: dhEmi,
       })
 
-      return { documentoId: documento.id, chaveAcesso, protocolo, xml, pdfBase64 }
+      return { documentoId: documento.id, chaveAcesso: chave, protocolo, xml, pdfBase64 }
     },
   })
 }
 
-// Cancela o CT-e: prazo 7 dias E bloqueio por MDF-e ativo (cStat 528).
 export async function cancelarCte(dados: DadosCancelarCte): Promise<RespostaCancelamento> {
   return processarCancelamento({
     tipo: 'CTE',
     catalogo: CATALOGO_CTE,
-    chaveAcesso: dados.chaveAcesso,
+    chaveAcesso: somenteDigitos(dados.chaveAcesso),
     justificativa: dados.justificativa,
     simular: dados._simular,
     codigoSucesso: CODIGOS_CTE.CANCELAMENTO_HOMOLOGADO,
@@ -137,12 +147,24 @@ export async function cancelarCte(dados: DadosCancelarCte): Promise<RespostaCanc
     codigoPrazoExcedido: CODIGOS_CTE.PRAZO_CANCELAMENTO_EXCEDIDO,
     codigoJustificativaObrigatoria: CODIGOS_CTE.JUSTIFICATIVA_OBRIGATORIA,
     prazoHoras: ambiente.PRAZO_CANCELAMENTO_CTE_HORAS,
-    // Regra-chave: se houver MDF-e AUTORIZADO (ainda nao encerrado) que
-    // transporta este CT-e, o cancelamento e vedado (cStat 528).
+    // Regra-chave: MDF-e AUTORIZADO (ativo) que transporta este CT-e -> 528.
     verificacaoExtra: async (cte) => {
       const mdfesAtivos = await documentosRepo.mdfesAtivosQueTransportam(cte.chaveAcesso!)
       if (mdfesAtivos.length > 0) return CATALOGO_CTE[CODIGOS_CTE.BLOQUEADO_MDFE_ATIVO]
       return null
     },
+    // Evento de cancelamento (procEventoCTe, tpEvento 110111).
+    gerarEventoXml: (cte, protocolo, dhEvento) =>
+      montarXmlEventoCancelamentoCte({
+        chave: cte.chaveAcesso!,
+        cOrgao: cte.chaveAcesso!.slice(0, 2),
+        cnpj: cte.emitenteCnpj ?? undefined,
+        dhEvento: dataHoraSefaz(dhEvento),
+        nProtCancelado: cte.protocolo ?? '',
+        justificativa: dados.justificativa ?? 'Cancelamento',
+        nProtEvento: protocolo,
+        cstat: '135',
+        xMotivo: 'Evento registrado e vinculado a CT-e',
+      }),
   })
 }
