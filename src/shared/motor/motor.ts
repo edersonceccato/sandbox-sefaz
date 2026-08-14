@@ -8,8 +8,17 @@
 
 import { Catalogo, Codigo } from '../../catalogos/tipos'
 import { BadRequest } from '../erros/erros-http'
+import { ambiente } from '../../config/ambiente'
 
 export const AVISO_TREINAMENTO = 'AMBIENTE DE TREINAMENTO - SEM VALOR FISCAL'
+
+// Links prontos dos arquivos gerados (o ERP nao precisa montar URL na mao).
+export interface LinksArquivos {
+  visualizar: string
+  pdf: string
+  xml: string
+  evento?: string
+}
 
 export interface RespostaEmissao {
   sucesso: boolean
@@ -21,6 +30,7 @@ export interface RespostaEmissao {
   xml?: string
   pdfBase64?: string
   dados?: Record<string, unknown>
+  arquivos?: LinksArquivos
   aviso: string
 }
 
@@ -29,7 +39,21 @@ export interface RespostaCancelamento {
   cstat: string
   mensagem: string
   protocolo?: string
+  arquivos?: LinksArquivos
   aviso: string
+}
+
+// Monta as URLs de download/preview do documento. Ficam absolutas quando
+// URL_PUBLICA esta configurada; caso contrario, saem relativas.
+export function montarLinksArquivos(chave?: string | null, temEvento = false): LinksArquivos | undefined {
+  if (!chave) return undefined
+  const base = `${ambiente.URL_PUBLICA}/documentos/${encodeURIComponent(chave)}`
+  return {
+    visualizar: `${base}/visualizar`,
+    pdf: `${base}/pdf`,
+    xml: `${base}/xml`,
+    ...(temEvento ? { evento: `${base}/evento` } : {}),
+  }
 }
 
 // Monta uma resposta de rejeicao a partir de um codigo do catalogo.
@@ -91,5 +115,6 @@ export async function processarEmissao(opcoes: OpcoesEmissao): Promise<RespostaE
     mensagem: codigo.mensagem,
     aviso: AVISO_TREINAMENTO,
     ...extra,
+    arquivos: montarLinksArquivos(extra.chaveAcesso),
   }
 }

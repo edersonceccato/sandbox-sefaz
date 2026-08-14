@@ -21,6 +21,37 @@ clones dos documentos oficiais**:
 
 ---
 
+## 📘 Documentação interativa (Swagger)
+
+Com a API no ar, a documentação completa fica em:
+
+| URL | O que é |
+|-----|---------|
+| **http://localhost:3333/docs** | **Swagger UI** — documentação navegável com botão *Try it out* para testar cada rota direto do navegador |
+| `http://localhost:3333/docs/json` | Especificação **OpenAPI 3** em JSON (importe no Insomnia, Postman, Bruno, ou gere um client com `openapi-generator`) |
+| `http://localhost:3333/docs/yaml` | A mesma especificação em YAML |
+
+A documentação é **gerada automaticamente a partir das rotas**: cada rota declara
+seus schemas Zod (corpo, parâmetros e **respostas**), e eles viram OpenAPI —
+então a documentação nunca fica desatualizada em relação ao código.
+
+O que o pessoal encontra lá:
+
+- **Todo endpoint com o corpo de exemplo já preenchido** — é só abrir *Try it out*
+  e clicar em *Execute* (os CNPJ/CPF dos exemplos são válidos no módulo 11).
+- **O que cada rota retorna, campo a campo**, inclusive as rotas `GET`.
+- **As rotas de arquivo com o botão “Download file”**: emita um documento pelo
+  Swagger, copie o `chaveAcesso` da resposta e baixe ali mesmo o **PDF**, o **XML**
+  ou o **XML do evento** — ou abra a página de preview em
+  `/documentos/{chave}/visualizar`.
+- As **regras de negócio e os códigos de rejeição** de cada documento na descrição
+  de cada rota.
+
+> Em produção, defina `URL_PUBLICA` no `.env` para o Swagger apontar para o
+> endereço público do sandbox (e para os links de arquivo saírem absolutos).
+
+---
+
 ## Documentos suportados
 
 | Documento | Emissão | Cancelamento | Regras especiais |
@@ -43,7 +74,9 @@ clones dos documentos oficiais**:
 - **Node.js + TypeScript**
 - **Fastify** (servidor HTTP)
 - **Prisma** (ORM) + **PostgreSQL externo** (você fornece a `DATABASE_URL`)
-- **Zod** (validação de payload)
+- **Zod** (validação de payload) + **fastify-type-provider-zod** (os mesmos schemas
+  validam a requisição e geram a documentação)
+- **@fastify/swagger** + **@fastify/swagger-ui** (OpenAPI 3 automático em `/docs`)
 - **pdfmake** (geração dos PDFs — DACTE/DAMDFE/DANFSe/DANFE) + **qrcode** (QR Code)
 - **PM2** (gerenciamento de processo — `ecosystem.config.js`)
 
@@ -94,6 +127,7 @@ A API sobe em `http://localhost:3333` (configurável via `PORT`/`HOST`).
 | `DATABASE_URL` | — | **Obrigatória.** Conexão com o Postgres externo. |
 | `PORT` | `3333` | Porta da API. |
 | `HOST` | `0.0.0.0` | Host de bind. |
+| `URL_PUBLICA` | *(vazio)* | URL pública do sandbox (ex.: `https://sandbox.exemplo.com.br`). Usada no servidor exibido no Swagger e nos links do campo `arquivos`. Vazia = links relativos. |
 | `TP_AMB` | `2` | Ambiente fiscal (2 = homologação/treinamento). |
 | `PRAZO_CANCELAMENTO_NFE_HORAS` | `24` | Prazo de cancelamento da NF-e. |
 | `PRAZO_CANCELAMENTO_CTE_HORAS` | `168` | Prazo da CT-e (7 dias). |
@@ -123,9 +157,19 @@ e `{ message, errors: [{ campo, mensagem }] }`.
   "protocolo": "135...",
   "xml": "<?xml ...>",
   "pdfBase64": "JVBERi0xLjMK...",
+  "arquivos": {
+    "visualizar": "/documentos/<chave>/visualizar",
+    "pdf": "/documentos/<chave>/pdf",
+    "xml": "/documentos/<chave>/xml"
+  },
   "aviso": "AMBIENTE DE TREINAMENTO - SEM VALOR FISCAL"
 }
 ```
+
+O bloco **`arquivos`** vem em toda emissão/cancelamento bem-sucedido com as URLs
+prontas para baixar/visualizar o que foi gerado (no cancelamento entra também
+`arquivos.evento`, com o XML do evento). Se `URL_PUBLICA` estiver configurada, os
+links saem absolutos.
 
 ### O campo `_simular` (treinamento)
 Todo endpoint de **emissão** e **cancelamento** aceita um campo opcional
@@ -169,9 +213,11 @@ Há duas formas — use a que encaixar no seu fluxo:
 
 1. **Direto na resposta da emissão** (bom para o ERP salvar programaticamente):
    o JSON de emissão já traz `xml` (string) e `pdfBase64` (base64). O ERP grava
-   `xml` num `.xml` e o `pdfBase64` decodificado num `.pdf`.
+   `xml` num `.xml` e o `pdfBase64` decodificado num `.pdf`. As URLs de download
+   já vêm prontas no bloco `arquivos` da mesma resposta.
 
-2. **Endpoints de arquivo** (bom para baixar na máquina / ver preview):
+2. **Endpoints de arquivo** (bom para baixar na máquina / ver preview — e é o que
+   o Swagger UI usa no botão *Download file*):
    - `GET /documentos/:chave/pdf` → abre o PDF no navegador; `?download=1` baixa.
    - `GET /documentos/:chave/xml` → baixa o `.xml` (ou `.json` para CIOT/VPO), já
      com o cabeçalho `Content-Disposition: attachment`.
@@ -218,6 +264,13 @@ NFS-e, o número do CIOT ou o código do Vale-Pedágio — todos retornados no c
 | GET | `/documentos/:chave/pdf` | Abre o **PDF** no navegador (`?download=1` força o download) |
 | GET | `/documentos/:chave/evento` | Baixa o XML do **evento de cancelamento** (se houver) |
 | GET | `/documentos/:chave/visualizar` | **Página de preview** (HTML): mostra o PDF embutido, o XML e botões para baixar tudo na sua máquina |
+
+### Documentação
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET | `/docs` | **Swagger UI** (documentação interativa) |
+| GET | `/docs/json` | Especificação OpenAPI 3 em JSON |
+| GET | `/docs/yaml` | Especificação OpenAPI 3 em YAML |
 
 ### Consulta / apoio
 | Método | Rota | Descrição |
@@ -421,6 +474,7 @@ src/
   catalogos/        # catálogos de código (nfe, cte, mdfe, nfse, ciot, valepedagio)
   config/           # leitura/validação do .env
   database/         # cliente Prisma (singleton)
+  docs/             # Swagger/OpenAPI (config + payloads de exemplo)
   modules/          # um módulo por documento (routes, schemas, service)
     nfe/ cte/ mdfe/ nfse/ ciot/ valepedagio/ consulta/ arquivos/
   shared/
@@ -428,7 +482,7 @@ src/
     xml/            # geração de XML fiel (cte.xml, mdfe.xml, nfse.xml, nfe.xml, ciot-vpo)
     pdf/            # geração de PDF com pdfmake (dacte, damdfe, danfse, danfe, comprovantes-antt)
     repositorio/    # acesso ao banco (repository genérico)
-    schemas/        # fragmentos Zod compartilhados (endereço, participante)
+    schemas/        # schemas Zod compartilhados (endereço, participante, respostas)
     utils/          # validadores (CNPJ/CPF/chave), datas, UF
     erros/          # erros HTTP padronizados
   app.ts            # montagem do Fastify + rotas

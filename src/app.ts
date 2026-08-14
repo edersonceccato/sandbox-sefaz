@@ -6,8 +6,10 @@
 import Fastify, { FastifyInstance } from 'fastify'
 import cors from '@fastify/cors'
 import rateLimit from '@fastify/rate-limit'
-import { ZodError } from 'zod'
+import { z, ZodError } from 'zod'
+import { validatorCompiler, hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod'
 import { ErroHttp } from './shared/erros/erros-http'
+import { registrarDocumentacao } from './docs/openapi'
 
 import { rotasNfe } from './modules/nfe/nfe.routes'
 import { rotasCte } from './modules/cte/cte.routes'
@@ -21,12 +23,37 @@ import { rotasArquivos } from './modules/arquivos/arquivos.routes'
 export async function montarApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: true, bodyLimit: 5 * 1024 * 1024 })
 
+  // ── Validacao das requisicoes pelos schemas Zod das rotas ──
+  // O mesmo schema declarado na rota valida o payload E vira a documentacao
+  // no Swagger (ver src/docs/openapi.ts).
+  app.setValidatorCompiler(validatorCompiler)
+
+  // ── Serializer "documental" ──
+  // Os schemas de RESPOSTA existem so para documentar o contrato no OpenAPI.
+  // Serializamos com JSON.stringify puro de proposito: assim nada e removido
+  // nem quebra a resposta (ex.: Decimal do Prisma, campos extras em `dados`).
+  app.setSerializerCompiler(() => (dados) => JSON.stringify(dados))
+
   await app.register(cors, { origin: true })
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute' })
 
+  // ── Documentacao (Swagger UI em /docs) ──
+  // Registrada antes das rotas para conseguir enxergar todas elas.
+  await registrarDocumentacao(app)
+
   // ── Tratamento centralizado de erros ──
   app.setErrorHandler((erro, _request, reply) => {
-    // Erro estrutural de schema (Zod) -> 400 com a lista de campos.
+    // Falha de validacao dos schemas Zod das rotas -> 400 com a lista de campos.
+    if (hasZodFastifySchemaValidationErrors(erro)) {
+      return reply.status(400).send({
+        message: 'Dados invalidos',
+        errors: erro.validation.map((falha) => ({
+          campo: falha.params.issue.path.join('.') || '(raiz)',
+          mensagem: falha.params.issue.message,
+        })),
+      })
+    }
+    // Erro estrutural de schema (Zod) lancado fora das rotas -> 400.
     if (erro instanceof ZodError) {
       return reply.status(400).send({
         message: 'Dados invalidos',
@@ -50,12 +77,32 @@ export async function montarApp(): Promise<FastifyInstance> {
   })
 
   // ── Health check / raiz ──
-  app.get('/', async () => ({
-    servico: 'Sandbox SEFAZ/ANTT - AMBIENTE DE TREINAMENTO',
-    aviso: 'SEM VALOR FISCAL. Nao se comunica com SEFAZ, ANTT, prefeituras ou webservices oficiais.',
-    documentos: ['NF-e', 'CT-e', 'MDF-e', 'NFS-e', 'CIOT', 'Vale-Pedagio'],
-    status: 'ok',
-  }))
+  app.get(
+    '/',
+    {
+      schema: {
+        tags: ['Sandbox'],
+        summary: 'Health check do sandbox',
+        description: 'Confirma que a API esta no ar e lembra que o ambiente e de treinamento. Use para monitoramento.',
+        response: {
+          200: z.object({
+            servico: z.string().describe('Nome do servico'),
+            aviso: z.string().describe('Aviso de ambiente de treinamento'),
+            documentos: z.array(z.string()).describe('Documentos suportados pelo sandbox'),
+            documentacao: z.string().describe('Caminho do Swagger UI'),
+            status: z.literal('ok').describe('Sempre "ok" quando a API responde'),
+          }),
+        },
+      },
+    },
+    async () => ({
+      servico: 'Sandbox SEFAZ/ANTT - AMBIENTE DE TREINAMENTO',
+      aviso: 'SEM VALOR FISCAL. Nao se comunica com SEFAZ, ANTT, prefeituras ou webservices oficiais.',
+      documentos: ['NF-e', 'CT-e', 'MDF-e', 'NFS-e', 'CIOT', 'Vale-Pedagio'],
+      documentacao: '/docs',
+      status: 'ok' as const,
+    }),
+  )
 
   // ── Rotas dos documentos ──
   await app.register(rotasNfe)

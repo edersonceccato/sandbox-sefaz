@@ -24,6 +24,11 @@ export const ambiente = {
   PORT: numero('PORT', 3333),
   HOST: process.env.HOST ?? '0.0.0.0',
 
+  // URL publica do sandbox (ex.: https://sandbox.exemplo.com.br). Quando
+  // definida, e usada nos links de arquivos das respostas e no servidor
+  // exibido no Swagger. Sem ela, os links saem em caminho relativo.
+  URL_PUBLICA: (process.env.URL_PUBLICA ?? '').replace(/\/+$/, ''),
+
   // Ambiente fiscal: 2 = homologacao/treinamento (nunca 1 = producao)
   TP_AMB: process.env.TP_AMB ?? '2',
 

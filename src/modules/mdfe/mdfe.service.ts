@@ -16,6 +16,7 @@ import {
   RespostaCancelamento,
   resolverSimulacao,
   rejeicaoCancelamento,
+  montarLinksArquivos,
   AVISO_TREINAMENTO,
 } from '../../shared/motor/motor'
 import { processarCancelamento } from '../../shared/motor/cancelamento'
@@ -241,5 +242,12 @@ export async function encerrarMdfe(dados: DadosEncerrarMdfe): Promise<RespostaCa
     xmlEvento,
   })
 
-  return { sucesso: true, cstat, mensagem: codigo.mensagem, protocolo, aviso: AVISO_TREINAMENTO }
+  return {
+    sucesso: true,
+    cstat,
+    mensagem: codigo.mensagem,
+    protocolo,
+    arquivos: montarLinksArquivos(mdfe.chaveAcesso, true),
+    aviso: AVISO_TREINAMENTO,
+  }
 }

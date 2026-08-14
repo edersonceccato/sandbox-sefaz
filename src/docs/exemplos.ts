@@ -1,0 +1,217 @@
+// ─────────────────────────────────────────────
+// Payloads de exemplo usados na documentacao.
+// Cada rota aponta o seu exemplo no `schema.exemplo`, e o Swagger UI ja
+// entrega o corpo preenchido no "Try it out" — o pessoal so aperta Execute.
+// Os CNPJ/CPF abaixo sao validos no modulo 11 (senao a API rejeita de verdade).
+// ─────────────────────────────────────────────
+
+const CNPJ = '11222333000181'
+const CPF = '52998224725'
+const CHAVE_EXEMPLO = '35260711222333000181550010000003211000069047'
+
+// ── NF-e ──
+export const EXEMPLO_EMITIR_NFE = {
+  emitente: {
+    documento: CNPJ,
+    ie: '111111111111',
+    nome: 'EMPRESA TREINO LTDA',
+    endereco: {
+      logradouro: 'RUA A',
+      numero: '10',
+      bairro: 'CENTRO',
+      codMunicipio: '3548500',
+      municipio: 'SANTOS',
+      uf: 'SP',
+      cep: '11013151',
+    },
+  },
+  destinatario: {
+    documento: CPF,
+    nome: 'CLIENTE EXEMPLO',
+    endereco: {
+      logradouro: 'RUA B',
+      numero: '20',
+      bairro: 'CENTRO',
+      codMunicipio: '3550308',
+      municipio: 'SAO PAULO',
+      uf: 'SP',
+      cep: '01000000',
+    },
+  },
+  naturezaOperacao: 'VENDA DE MERCADORIA',
+  serie: 1,
+  finNFe: '1',
+  itens: [
+    { codigo: 'P1', descricao: 'PRODUTO DE TREINAMENTO A', ncm: '84714900', cfop: '5102', unidade: 'UN', quantidade: 2, valorUnitario: 500.25, valorTotal: 1000.5 },
+    { codigo: 'P2', descricao: 'PRODUTO DE TREINAMENTO B', ncm: '84714900', cfop: '5102', unidade: 'UN', quantidade: 1, valorUnitario: 500.0, valorTotal: 500.0 },
+  ],
+  valorTotal: 1500.5,
+  informacoesComplementares: 'Documento emitido em ambiente de treinamento.',
+}
+
+export const EXEMPLO_CANCELAR_NFE = {
+  chaveAcesso: CHAVE_EXEMPLO,
+  justificativa: 'Cancelamento de teste dentro do prazo legal de 24 horas',
+}
+
+// ── CT-e ──
+export const EXEMPLO_EMITIR_CTE = {
+  emitente: {
+    documento: CNPJ,
+    ie: '123456785004',
+    nome: 'TRANSPORTADORA TREINO LTDA',
+    fantasia: 'TREINO - SANTOS - SP',
+    endereco: {
+      logradouro: 'RUA EXEMPLO',
+      numero: '41',
+      complemento: 'SALA 01',
+      bairro: 'CENTRO',
+      codMunicipio: '3548500',
+      municipio: 'SANTOS',
+      uf: 'SP',
+      cep: '11013151',
+      fone: '4730000000',
+    },
+  },
+  remetente: {
+    documento: CNPJ,
+    ie: '234567895000',
+    nome: 'REMETENTE EXEMPLO LTDA',
+    endereco: { logradouro: 'RUA MODELO', numero: '113', bairro: 'BAIRRO MODELO', codMunicipio: '3518800', municipio: 'GUARULHOS', uf: 'SP', cep: '07042250' },
+  },
+  destinatario: {
+    documento: CPF,
+    nome: 'DESTINATARIO EXEMPLO',
+    endereco: { logradouro: 'AVENIDA MODELO', numero: '3000', bairro: 'BAIRRO MODELO', codMunicipio: '5108402', municipio: 'VARZEA GRANDE', uf: 'MT', cep: '78120850' },
+  },
+  tomador: 'destinatario',
+  tpCTe: '0',
+  tpServico: '0',
+  serie: 1,
+  cfop: '6353',
+  naturezaOperacao: 'TRANSPORTE RODOVIARIO DE CARGAS',
+  inicioPrestacao: { codMunicipio: '3518800', municipio: 'GUARULHOS', uf: 'SP' },
+  terminoPrestacao: { codMunicipio: '5108402', municipio: 'VARZEA GRANDE', uf: 'MT' },
+  valorTotal: 16911.16,
+  componentes: [
+    { nome: 'VALOR FRETE', valor: 16178.86 },
+    { nome: 'VALOR PEDAGIO', valor: 732.3 },
+  ],
+  icms: { cst: '00', vBC: 16911.16, pICMS: 7, vICMS: 1183.78 },
+  carga: { valorCarga: 219241.86, produtoPredominante: 'OUTROS', pesoKg: 15855 },
+  documentos: [{ tipo: 'NFE', chave: CHAVE_EXEMPLO }],
+  rntrc: '00000000',
+  observacoes: 'Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.',
+}
+
+export const EXEMPLO_CANCELAR_CTE = {
+  chaveAcesso: CHAVE_EXEMPLO,
+  justificativa: 'Cancelamento de teste do conhecimento de transporte eletronico',
+}
+
+// ── MDF-e ──
+export const EXEMPLO_EMITIR_MDFE = {
+  emitente: {
+    documento: CNPJ,
+    ie: '123456785004',
+    nome: 'TRANSPORTADORA TREINO LTDA',
+    fantasia: 'TREINO - SANTOS - SP',
+    endereco: { logradouro: 'RUA EXEMPLO', numero: '41', bairro: 'CENTRO', codMunicipio: '3548500', municipio: 'SANTOS', uf: 'SP', cep: '11013151' },
+  },
+  serie: 1,
+  modal: '1',
+  ufInicio: 'SP',
+  ufFim: 'MT',
+  municipioCarregamento: { codMunicipio: '3518800', municipio: 'GUARULHOS' },
+  percurso: ['MS', 'GO'],
+  documentos: [{ tipo: 'CTE', chave: CHAVE_EXEMPLO, codMunDescarga: '5108402', municipioDescarga: 'VARZEA GRANDE' }],
+  veiculo: {
+    placa: 'ABC1D23',
+    renavam: '12345678900',
+    uf: 'SP',
+    condutor: { nome: 'MOTORISTA DE TREINAMENTO', cpf: CPF },
+    proprietario: { documento: CNPJ, rntrc: '12345678', nome: 'COOPERATIVA DE TRANSPORTES', uf: 'SP' },
+  },
+  rntrc: '00000000',
+  seguros: [{ seguradora: 'SEGURADORA EXEMPLO S.A.', cnpj: CNPJ, apolice: '0000000001', averbacao: '0000000000000000000000001' }],
+  produtoPredominante: 'OUTROS',
+  ncm: '39032000',
+  valorCarga: 219241.86,
+  pesoKg: 15855,
+  inicioViagem: '2026-12-31T08:00:00Z',
+  observacoes: 'Documento emitido em ambiente de treinamento.',
+}
+
+export const EXEMPLO_ENCERRAR_MDFE = {
+  chaveAcesso: CHAVE_EXEMPLO,
+  ufEncerramento: 'MT',
+  municipioEncerramento: '5108402',
+}
+
+export const EXEMPLO_CANCELAR_MDFE = {
+  chaveAcesso: CHAVE_EXEMPLO,
+  justificativa: 'Cancelamento de teste do manifesto de documentos fiscais',
+}
+
+// ── NFS-e ──
+export const EXEMPLO_EMITIR_NFSE = {
+  prestador: {
+    documento: CNPJ,
+    nome: 'PRESTADOR DE SERVICOS TREINO LTDA',
+    inscricaoMunicipal: '123456',
+    optanteSimples: true,
+    fone: '4730000000',
+    endereco: { logradouro: 'RUA EXEMPLO', numero: '145', bairro: 'CENTRO', codMunicipio: '4208203', uf: 'SC', cep: '88301100' },
+  },
+  tomador: {
+    documento: CPF,
+    nome: 'TOMADOR EXEMPLO',
+    endereco: { logradouro: 'RUA MODELO', numero: '113', bairro: 'BAIRRO MODELO', codMunicipio: '3518800', cep: '07042250' },
+  },
+  municipio: 'Itajai',
+  codMunicipio: '4208203',
+  serieDps: '1001',
+  servico: {
+    codTribNacional: '160201',
+    descricaoTributacao: 'Outros servicos de transporte de natureza municipal',
+    descricao: 'TRANSPORTE RODOVIARIO DE CARGA - Frete 4.853,65 - GUARULHOS/SP para VARZEA GRANDE/MT',
+  },
+  valores: { valorServico: 4853.65, aliquota: 2, issRetido: false },
+}
+
+export const EXEMPLO_CANCELAR_NFSE = {
+  chaveAcesso: '4208203112223330001810000000000000010000000000000001',
+  justificativa: 'Cancelamento de teste da nota de servico',
+}
+
+// ── CIOT ──
+export const EXEMPLO_EMITIR_CIOT = {
+  contratante: { documento: CNPJ, nome: 'EMBARCADOR CONTRATANTE LTDA' },
+  contratado: { documento: CPF, nome: 'JOSE MOTORISTA AUTONOMO' },
+  veiculo: { placa: 'ABC1D23' },
+  carga: { origem: 'GUARULHOS/SP', destino: 'VARZEA GRANDE/MT', pesoKg: 15855 },
+  frete: { valor: 11400.0, formaPagamento: 'PIX', pisoMinimo: 5000.0 },
+  inicioViagem: '2026-12-31T08:00:00Z',
+  distanciaKm: 1345,
+}
+
+export const EXEMPLO_CANCELAR_CIOT = {
+  ciot: '000000000000',
+  justificativa: 'Cancelamento antes do inicio da viagem',
+}
+
+// ── Vale-Pedagio ──
+export const EXEMPLO_EMITIR_VP = {
+  contratante: { cnpj: CNPJ, nome: 'EMBARCADOR CONTRATANTE LTDA' },
+  transportador: { documento: CPF, nome: 'JOSE MOTORISTA AUTONOMO' },
+  veiculo: { placa: 'ABC1D23', eixos: 6 },
+  rota: { origem: 'GUARULHOS/SP', destino: 'VARZEA GRANDE/MT' },
+  valor: 732.3,
+  formaPagamento: 'CARTAO',
+  cnpjFornecedor: '99999999000191',
+}
+
+export const EXEMPLO_CANCELAR_VP = {
+  codigo: 'VP00000000000000',
+  justificativa: 'Cancelamento do vale-pedagio de teste',
+}

@@ -40,6 +40,29 @@ para serem cópias fiéis dos oficiais (não mais versões simplificadas):
 - Geradores de XML/PDF são alimentados por objetos ricos montados nos services a
   partir dos schemas Zod (participante com endereço/IE, itens, componentes, etc.).
 
+## Documentação OpenAPI automática (atualização 2026-08-05)
+
+Swagger UI em **`/docs`** (+ `/docs/json` e `/docs/yaml`), gerado **das próprias
+rotas** — mexeu no schema, a doc muda junto.
+
+- **`fastify-type-provider-zod`**: `validatorCompiler` global valida o corpo/params/
+  query pelos schemas Zod declarados em cada rota (o helper `shared/utils/validar.ts`
+  saiu; o formato de erro 400 `{ message, errors:[{campo,mensagem}] }` foi mantido no
+  `setErrorHandler` via `hasZodFastifySchemaValidationErrors`).
+- **Serializer é "documental"**: `setSerializerCompiler` devolve `JSON.stringify` puro.
+  Os schemas de resposta servem só para o OpenAPI — nada é removido nem quebra
+  (Decimal do Prisma, `dados` variável, etc.).
+- **`src/docs/openapi.ts`**: registro do swagger, tags, descrição geral e um
+  `transform` próprio que (1) deixa passar respostas binárias (PDF/XML/HTML) declaradas
+  com `respostaArquivo()` e (2) transforma os campos `exemplo`/`exemploResposta` da rota
+  em `examples` do JSON Schema (é o que preenche o *Try it out*).
+- **`src/docs/exemplos.ts`**: payloads de exemplo (mesmos da coleção Postman).
+- **`src/shared/schemas/respostas.ts`**: schemas de resposta compartilhados. O helper
+  `documental()` (um `z.preprocess` no-op) deixa o tipo de ENTRADA `unknown` para o
+  TypeScript aceitar devolver o objeto cru do Prisma sem perder a doc.
+- **Respostas ganharam o bloco `arquivos`** com as URLs de `visualizar`/`pdf`/`xml`/
+  `evento` (absolutas se `URL_PUBLICA` estiver no `.env`).
+
 ## Modelo de dados
 
 Um único modelo genérico `Documento` guarda todos os tipos (campo `tipo`:
@@ -73,6 +96,8 @@ transportados (é o que sustenta a regra de bloqueio 528).
 - Validadores (CNPJ/CPF/chave): `src/shared/utils/`
 - XML: `src/shared/xml/gerador-xml.ts` · PDF: `src/shared/pdf/gerador-pdf.ts`
 - Acesso ao banco: `src/shared/repositorio/documentos.repository.ts`
+- Swagger/OpenAPI: `src/docs/openapi.ts` · exemplos: `src/docs/exemplos.ts`
+- Schemas de resposta (documentação): `src/shared/schemas/respostas.ts`
 
 ## Validação feita (não só leitura de código)
 
@@ -93,5 +118,6 @@ cada catálogo). Para testar rápido: `npm run dev` e importar a coleção em
 
 - Expandir os catálogos CT-e/MDF-e para a lista completa (hoje há um subconjunto
   dos códigos mais usados; a NF-e está bem completa).
-- Autenticação (hoje o sandbox é aberto — adequado a treinamento).
+- Autenticação (hoje o sandbox é aberto — adequado a treinamento). Se entrar,
+  declarar o `securityScheme` no `registrarDocumentacao` para aparecer no Swagger.
 - Carta de Correção Eletrônica (CC-e) e outros eventos, se necessário.

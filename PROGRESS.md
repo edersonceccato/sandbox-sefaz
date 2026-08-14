@@ -1,5 +1,39 @@
 # PROGRESS.md
 
+## 2026-08-05 — Documentacao OpenAPI/Swagger automatica nas rotas
+
+### O que foi feito
+- **Swagger UI em `/docs`** (+ `/docs/json` e `/docs/yaml`) com `@fastify/swagger`
+  e `@fastify/swagger-ui`, gerado das proprias rotas via `fastify-type-provider-zod`.
+- **Validacao passou para o Fastify**: `setValidatorCompiler(validatorCompiler)`; cada
+  rota declara `schema.body/params/querystring`. O helper `shared/utils/validar.ts`
+  foi removido e o formato do erro 400 (`{ message, errors:[{campo,mensagem}] }`) foi
+  mantido no `setErrorHandler`.
+- **Serializer documental** (`JSON.stringify` puro): schemas de resposta so documentam,
+  nao filtram nem quebram a resposta real.
+- `src/docs/openapi.ts` (config + transform proprio: respostas binarias e exemplos),
+  `src/docs/exemplos.ts` (payloads prontos no *Try it out*),
+  `src/shared/schemas/respostas.ts` (schemas de resposta compartilhados).
+- **Rotas GET documentadas com o retorno completo**, inclusive as de arquivo, que
+  aparecem com o botao **Download file** (PDF `application/pdf`, XML `application/xml`,
+  preview `text/html`).
+- **Novo bloco `arquivos`** em toda emissao/cancelamento com as URLs de
+  `visualizar`/`pdf`/`xml`/`evento`. Nova env opcional `URL_PUBLICA` (deixa os links e
+  o server do Swagger absolutos).
+
+### Validacao (curl real, servidor na 3334)
+- Spec com **22 rotas**, 9 tags, todas com response schema; `/docs` e assets 200.
+- Emissao NF-e usando **o proprio exemplo publicado no Swagger** -> 100 ✅; download de
+  `pdf` (application/pdf, `%PDF`), `xml` e `visualizar` (HTML) ✅; `evento` 404 antes e
+  200 depois do cancelamento ✅.
+- Rejeicao fiscal 207 continua **HTTP 200** ✅; erro estrutural 400 com a lista de
+  campos ✅; `_simular` inexistente -> 400 ✅.
+- NFS-e A000, CIOT CIOT-000, VPO VP-000 pelos exemplos do Swagger ✅.
+- **Cenario critico revalidado**: CT-e 100 -> MDF-e 100 (com `ciotRef`/`valePedagioRef`)
+  -> cancelar CT-e **528** -> encerrar MDF-e **132** -> cancelar CT-e **101** ✅.
+
+---
+
 ## 2026-07-15 — Numeracao automatica (auto-incremento) dos documentos
 
 ### O que foi feito

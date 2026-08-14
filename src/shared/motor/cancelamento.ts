@@ -10,7 +10,7 @@ import { Catalogo, Codigo } from '../../catalogos/tipos'
 import { documentosRepo } from '../repositorio/documentos.repository'
 import { prazoExpirado } from '../utils/datas'
 import { gerarProtocolo } from '../utils/chave-acesso'
-import { RespostaCancelamento, rejeicaoCancelamento, resolverSimulacao, AVISO_TREINAMENTO } from './motor'
+import { RespostaCancelamento, rejeicaoCancelamento, resolverSimulacao, montarLinksArquivos, AVISO_TREINAMENTO } from './motor'
 
 // Justificativa padrao SEFAZ: entre 15 e 255 caracteres.
 export function justificativaValida(justificativa?: string, min = 15, max = 255): boolean {
@@ -109,5 +109,12 @@ export async function processarCancelamento(opcoes: OpcoesCancelamento): Promise
     xmlEvento,
   })
 
-  return { sucesso: true, cstat, mensagem: codigo.mensagem, protocolo, aviso: AVISO_TREINAMENTO }
+  return {
+    sucesso: true,
+    cstat,
+    mensagem: codigo.mensagem,
+    protocolo,
+    arquivos: montarLinksArquivos(documento.chaveAcesso, Boolean(xmlEvento)),
+    aviso: AVISO_TREINAMENTO,
+  }
 }
