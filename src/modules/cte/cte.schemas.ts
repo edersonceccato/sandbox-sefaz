@@ -20,22 +20,30 @@ const schemaLocal = z.object({
 export const schemaEmitirCte = z
   .object({
     emitente: schemaParticipante,
-    remetente: schemaParticipante,
+    // Remetente/destinatario sao opcionais no leiaute (Redespacho Intermediario e
+    // Vinculado a Multimodal nao tem); a falta deles nos outros casos e rejeicao 469/470.
+    remetente: schemaParticipante.optional(),
     expedidor: schemaParticipante.optional(),
     recebedor: schemaParticipante.optional(),
-    destinatario: schemaParticipante,
-    tomador: z.string().optional(), // remetente|expedidor|recebedor|destinatario|outros
+    destinatario: schemaParticipante.optional(),
+    // toma3 (um dos participantes) ou toma4 ("outros" + tomadorOutros).
+    tomador: z.enum(['remetente', 'expedidor', 'recebedor', 'destinatario', 'outros']).default('remetente'),
+    tomadorOutros: schemaParticipante.optional(),
+    // indIEToma: 1=Contribuinte ICMS, 2=Contribuinte isento de inscricao, 9=Nao contribuinte.
+    indIEToma: z.enum(['1', '2', '9']).optional(),
     tpCTe: z.enum(TP_CTE).default('0'),
     tpServico: z.enum(TP_SERVICO).default('0'),
     serie: z.union([z.string(), z.number()]).default('1'),
     // Opcional: se nao informado, o servidor atribui o proximo numero (auto-incremento).
     numero: z.union([z.string(), z.number()]).optional(),
-    cfop: z.string().optional(),
+    cfop: z.string().regex(/^\d{4}$/, 'CFOP deve ter 4 digitos'),
     naturezaOperacao: z.string().optional(),
     inicioPrestacao: schemaLocal.optional(),
     terminoPrestacao: schemaLocal.optional(),
     // Valor total da prestacao (vTPrest)
     valorTotal: z.number().nonnegative(),
+    // Valor a receber (vRec). Se omitido, igual ao valorTotal.
+    valorReceber: z.number().nonnegative().optional(),
     componentes: z.array(z.object({ nome: z.string(), valor: z.number() })).optional(),
     icms: z
       .object({ cst: z.string().optional(), vBC: z.number().optional(), pICMS: z.number().optional(), vICMS: z.number().optional() })
@@ -58,11 +66,16 @@ export const schemaEmitirCte = z
         }),
       )
       .optional(),
+    // RNTRC da ANTT (modal rodoviario): 8 digitos ou "ISENTO". Fora disso -> 580.
     rntrc: z.string().optional(),
     observacoes: z.string().optional(),
     // Obrigatoria para Complemento (1), Anulacao (2) e Substituto (3).
     chaveReferenciada: z.string().optional(),
     _simular: z.union([z.string(), z.number()]).optional(),
+  })
+  .refine((d) => d.tomador !== 'outros' || d.tomadorOutros, {
+    message: 'tomador "outros" (toma4) exige o grupo tomadorOutros',
+    path: ['tomadorOutros'],
   })
   .refine((d) => d.tpCTe === '0' || (d.chaveReferenciada && d.chaveReferenciada.replace(/\D/g, '').length === 44), {
     message: 'CT-e do tipo Complemento/Anulacao/Substituto exige chaveReferenciada de 44 digitos',

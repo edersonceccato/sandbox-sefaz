@@ -63,6 +63,26 @@ rotas** — mexeu no schema, a doc muda junto.
 - **Respostas ganharam o bloco `arquivos`** com as URLs de `visualizar`/`pdf`/`xml`/
   `evento` (absolutas se `URL_PUBLICA` estiver no `.env`).
 
+## Rejeições reais do CT-e (atualização 2026-12-20)
+
+O pessoal reportou que "os erros não funcionavam": o CT-e só validava o CNPJ do
+emitente, e alguns códigos do catálogo tinham **significado errado**.
+
+- **Catálogo**: `src/catalogos/cte-moc400.ts` = tabela oficial completa de rejeições
+  do **MOC CT-e 4.00, Anexo I** (393 códigos, texto oficial, gerado — não editar à mão).
+  `cte.ts` junta com os códigos de status/evento; a tabela oficial vence em conflito.
+- **Regras**: `regraVioladaCte()` em `cte.service.ts` (~90 regras: CNPJ/CPF/IE/município
+  de cada participante, tomador, CFOP 676/519/524/908, valores, documentos, RNTRC 580,
+  complemento/substituto contra o original, duplicidade 204).
+- **IE por UF** com DV real (algoritmos do Sintegra): `shared/utils/inscricao-estadual.ts`.
+  **Município IBGE** (DV + UF): `municipioIbgeValido()` em `validadores.ts`.
+- **RNTRC/ANTT**: o CT-e não tem cStat próprio de RNTRC; a SEFAZ rejeita pelo schema do
+  modal → **580**.
+- **tpCTe=2 (Anulação)** não existe no leiaute 4.00 → **215**.
+- `cfop` virou obrigatório (400 se faltar/formato errado); remetente/destinatário viraram
+  opcionais no schema (a falta é a rejeição 469/470, como no MOC).
+- Teste de ponta a ponta: `BASE_URL=... npx tsx scripts/testar-erros-cte.ts` (75 cenários).
+
 ## Modelo de dados
 
 Um único modelo genérico `Documento` guarda todos os tipos (campo `tipo`:
@@ -116,8 +136,8 @@ cada catálogo). Para testar rápido: `npm run dev` e importar a coleção em
 
 ## Pendências / possíveis próximos passos
 
-- Expandir os catálogos CT-e/MDF-e para a lista completa (hoje há um subconjunto
-  dos códigos mais usados; a NF-e está bem completa).
+- Fazer o mesmo trabalho do CT-e (tabela oficial + regras reais) no **MDF-e**
+  (o catálogo dele ainda é um subconjunto e só valida o básico).
 - Autenticação (hoje o sandbox é aberto — adequado a treinamento). Se entrar,
   declarar o `securityScheme` no `registrarDocumentacao` para aparecer no Swagger.
 - Carta de Correção Eletrônica (CC-e) e outros eventos, se necessário.

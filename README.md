@@ -57,14 +57,14 @@ O que o pessoal encontra lá:
 | Documento | Emissão | Cancelamento | Regras especiais |
 |-----------|:-------:|:------------:|------------------|
 | **NF-e** (mod. 55) | ✅ | ✅ (24h) | Finalidade Complementar (`finNFe=2`) exige NF-e referenciada |
-| **CT-e** (mod. 57) | ✅ | ✅ (7 dias) | Todos os `tpCTe` e `tpServico`; **bloqueio por MDF-e ativo (528)** |
+| **CT-e** (mod. 57) | ✅ | ✅ (7 dias) | ~90 regras reais do MOC 4.00 (CFOP, IE, RNTRC, municípios, tomador...); **bloqueio por MDF-e ativo (528)** |
 | **MDF-e** (mod. 58) | ✅ | ✅ (24h) | **Encerramento (132)** + vínculo com CT-e/NF-e transportados |
 | **NFS-e** (Nacional) | ✅ | ✅ (30d, configurável) | Padrão Nacional (SEFIN/SPED): `NFSe` + `DPS`, DANFSe v1.0 |
 | **CIOT** (ANTT) | ✅ | ✅ (até 24h antes do início) | **Frete abaixo do piso mínimo bloqueia a geração** |
 | **Vale-Pedágio** (ANTT) | ✅ | ✅ | Não permite pagamento em espécie; até o embarque |
 
 ### Tipos de CT-e cobertos
-- **tpCTe**: `0` Normal · `1` Complemento de Valores · `2` Anulação · `3` Substituto
+- **tpCTe**: `0` Normal · `1` Complemento de Valores · `3` Substituto (`2` Anulação foi extinto no leiaute 4.00 → rejeição **215**)
 - **tpServico**: `0` Normal · `1` Subcontratação · `2` Redespacho · `3` Redespacho Intermediário · `4` Multimodal
 
 ---
@@ -308,10 +308,11 @@ NF-e Complementar: `"finNFe": "2"` + `"chaveReferenciada": "<44 dígitos>"`.
 ### CT-e — emissão
 ```json
 {
-  "emitente": { "documento": "11222333000181", "nome": "Transportadora", "endereco": { "uf": "SP" } },
+  "emitente": { "documento": "11222333000181", "ie": "123456785004", "nome": "Transportadora", "endereco": { "uf": "SP", "codMunicipio": "3548500" } },
   "remetente": { "documento": "11222333000181", "nome": "Remetente" },
   "destinatario": { "documento": "52998224725", "nome": "Destinatario" },
   "tomador": "destinatario", "tpCTe": "0", "tpServico": "0", "serie": 1, "numero": 2001,
+  "cfop": "6353", "rntrc": "12345678",
   "inicioPrestacao": { "uf": "SP", "municipio": "GUARULHOS", "codMunicipio": "3518800" },
   "terminoPrestacao": { "uf": "MT", "municipio": "VARZEA GRANDE", "codMunicipio": "5108402" },
   "valorTotal": 800.00,
@@ -320,7 +321,20 @@ NF-e Complementar: `"finNFe": "2"` + `"chaveReferenciada": "<44 dígitos>"`.
   "documentos": [ { "tipo": "NFE", "chave": "<44 dígitos da NF-e>" } ]
 }
 ```
-Complemento/Anulação/Substituto (`tpCTe` 1/2/3): informe `chaveReferenciada`.
+Complemento/Substituto (`tpCTe` 1/3): informe `chaveReferenciada` (CT-e emitido no sandbox).
+
+**Validações reais do CT-e (MOC 4.00, Anexo I).** Obrigatórios: `cfop`, IE do emitente,
+`rntrc` (8 dígitos ou `ISENTO`), `carga.valorCarga` e `documentos`. Cada regra violada devolve o
+cStat oficial (HTTP 200): CNPJ/CPF/IE/município de cada participante, tomador, CFOP
+(676/519/524/908), valores (531/650/675/581), documentos (693/694/521/747/843/527/844),
+RNTRC (580), complemento/substituto contra o CT-e original e duplicidade de número (204).
+A lista completa por código está na descrição da rota no Swagger (`/docs`). Para conferir tudo
+de uma vez: `BASE_URL=http://localhost:3333 npx tsx scripts/testar-erros-cte.ts` (75 cenários).
+Na coleção Postman, a pasta **"CT-e - Rejeicoes SEFAZ (MOC 4.00)"** tem uma requisição por regra.
+
+> Ficam **só via `_simular`** as regras que dependem de base que o sandbox não tem: IE ativa no
+> cadastro da UF (716/232...), NF-e/CT-e de outros sistemas inexistentes (661/748), razão social de
+> homologação (646-649), datas de emissão (212/228) e o bloco IBS/CBS.
 
 **Container / lacre no CT-e:** informe `containers` (e opcionalmente
 `unidadeTransporte`) dentro de cada documento transportado. No XML sai como
@@ -454,7 +468,7 @@ de cada catálogo e o que ficou como **aproximação**.
 | Catálogo | Fonte | Observação |
 |----------|-------|------------|
 | **NF-e** (`cStat`) | Tabela pública replicada pela biblioteca open-source [`nfephp-org/sped-nfe`](https://github.com/nfephp-org/sped-nfe) (`storage/cstat.json`). | Base real da tabela oficial da SEFAZ. |
-| **CT-e** (`cStat`) | Mesma família SEFAZ. Códigos-chave confirmados em fontes públicas: **528** "Vedado o cancelamento, existe MDF-e Autorizado para o CT-e", **501** (prazo de anulação 60 dias), **220** (prazo de cancelamento). | Subconjunto dos códigos mais usados. |
+| **CT-e** (`cStat`) | **Tabela oficial completa de rejeições do MOC CT-e 4.00, Anexo I** (393 códigos, incluindo as NTs da reforma tributária), transcrita de [buscadorncm.com.br/cte/rejeicoes](https://buscadorncm.com.br/cte/rejeicoes) para `src/catalogos/cte-moc400.ts`. Códigos de status/evento fora dessa tabela (100, 101, 135, 217, 220, **528**...) continuam em `cte.ts`. | Completo. Os códigos antigos 306/319/320/321/489/490 tinham significado errado e foram corrigidos pelo texto oficial. |
 | **MDF-e** (`cStat`) | Mesma família SEFAZ. Confirmado publicamente: **132** "Encerramento de MDF-e homologado". | Subconjunto dos códigos mais usados. |
 | **NFS-e** | Layout do **Padrão Nacional** (SEFIN Nacional / SPED): XML `NFSe` + `DPS` e **DANFSe v1.0**, replicados de uma NFS-e nacional real. Catálogo de erros na série `E` do **ABRASF**. | ⚠️ **APROXIMAÇÃO nos códigos de erro.** O layout (XML/DANFSe) segue o Padrão Nacional real. Já a tabela de **códigos de erro** não é nacional única — usamos a série `E` do ABRASF. Os marcadores de sucesso `A000`/`A001` são **próprios deste sandbox** (o padrão devolve o XML da nota, sem código numérico de sucesso). |
 | **CIOT** (ANTT) | Regras reais da **Resolução ANTT nº 6.078 / Portaria SUROC nº 16/2026**: CIOT obrigatório para todo transporte remunerado; **frete abaixo do piso mínimo bloqueia a geração**; cancelamento até **24h antes do início**; encerramento em até 5 dias. | ⚠️ **APROXIMAÇÃO nos códigos.** A ANTT **não** publica tabela numérica de status como a SEFAZ. Os códigos `CIOT-xxx` são marcadores **deste sandbox**; as **regras** que eles representam são reais. |

@@ -22,6 +22,12 @@ export const documentosRepo = {
     return prisma.documento.findUnique({ where: { chaveAcesso }, include: { vinculos: true } })
   },
 
+  // Busca documento pela chave natural (tipo, CNPJ emitente, serie, numero).
+  // Sustenta a rejeicao de duplicidade (204).
+  buscarPorNumero(tipo: string, emitenteCnpj: string, serie: string, numero: string) {
+    return prisma.documento.findFirst({ where: { tipo, emitenteCnpj, serie, numero } })
+  },
+
   // Atualiza campos do documento (status, datas, motivo, etc.).
   atualizar(id: string, dados: Prisma.DocumentoUncheckedUpdateInput) {
     return prisma.documento.update({ where: { id }, data: dados })

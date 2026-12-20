@@ -1,5 +1,28 @@
 # PROGRESS.md
 
+## 2026-12-20 — Rejeicoes reais do CT-e (MOC 4.00)
+
+### Problema
+Reportado: "os erros nao estao funcionando". O CT-e so validava o CNPJ do emitente
+(qualquer CFOP/IE/RNTRC passava) e os codigos 306/319/320/321/489/490 do catalogo
+tinham significado diferente do oficial.
+
+### O que foi feito
+- `src/catalogos/cte-moc400.ts`: tabela oficial de rejeicoes do MOC CT-e 4.00 (393 codigos).
+- `cte.service.ts`: ~90 regras reais com o cStat oficial (participantes, tomador, CFOP,
+  valores, documentos, RNTRC, complemento/substituto, duplicidade).
+- `inscricao-estadual.ts` (IE com DV das 27 UFs) e `municipioIbgeValido()`.
+- Postman: payloads de CT-e completos + pasta "CT-e - Rejeicoes SEFAZ (MOC 4.00)" (25 requisicoes).
+- `scripts/testar-erros-cte.ts`: 75 cenarios de ponta a ponta.
+
+### Validacao (servidor real + Postgres descartavel)
+- 75/75 cenarios do script ✅; colecao Postman de CT-e inteira com os cStat esperados ✅.
+- IE: 29 de 30 exemplos do Sintegra validam e nenhum com DV trocado passa ✅
+  (o de TO e duvida sobre o exemplo, nao sobre o algoritmo).
+- Fluxo critico: CT-e 100 -> MDF-e 100 -> cancelar 528 -> encerrar 132 -> cancelar 101 ✅.
+
+---
+
 ## 2026-08-05 — Documentacao OpenAPI/Swagger automatica nas rotas
 
 ### O que foi feito

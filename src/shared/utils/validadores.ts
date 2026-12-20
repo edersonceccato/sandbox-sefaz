@@ -63,3 +63,23 @@ export function cpfOuCnpjValido(documento: string): boolean {
   if (numeros.length === 14) return cnpjValido(numeros)
   return false
 }
+
+// Municipios do IBGE cujo DV oficial nao segue o calculo (excecoes conhecidas).
+const MUNICIPIOS_DV_EXCECAO = new Set(['2201919', '2202251', '2201988', '2611533', '3117836', '3152131', '4305871', '5203939', '5203962'])
+
+// Codigo de municipio IBGE (7 digitos) com UF existente e DV valido
+// (modulo 10, pesos 1-2 sobre os 6 primeiros digitos).
+// ponytail: confere DV + UF, nao a tabela completa do IBGE; carregar a tabela se precisar pegar codigo "bem formado" mas inexistente.
+export function municipioIbgeValido(codigo: string, codigosUf: string[]): boolean {
+  const c = somenteDigitos(codigo)
+  if (c.length !== 7 || !codigosUf.includes(c.slice(0, 2))) return false
+  if (MUNICIPIOS_DV_EXCECAO.has(c)) return true
+  const soma = c
+    .slice(0, 6)
+    .split('')
+    .reduce((acc, d, i) => {
+      const p = Number(d) * (i % 2 === 0 ? 1 : 2)
+      return acc + (p > 9 ? p - 9 : p)
+    }, 0)
+  return (10 - (soma % 10)) % 10 === Number(c[6])
+}

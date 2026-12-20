@@ -25,13 +25,20 @@ Emite um CT-e simulado e devolve o **XML no layout oficial** (\`cteProc\`), o **
 (base64) e os links de download em \`arquivos\`.
 
 **Tipos suportados**
-- \`tpCTe\`: \`0\` Normal · \`1\` Complemento de Valores · \`2\` Anulacao · \`3\` Substituto
+- \`tpCTe\`: \`0\` Normal · \`1\` Complemento de Valores · \`3\` Substituto (\`2\` Anulacao foi extinto no leiaute 4.00 -> **215**)
 - \`tpServico\`: \`0\` Normal · \`1\` Subcontratacao · \`2\` Redespacho · \`3\` Redespacho Intermediario · \`4\` Multimodal
 
-**Validacoes reais aplicadas**
-- CNPJ do emitente (modulo 11) -> rejeicao **207**
-- \`tpCTe\` 1/2/3 exigem \`chaveReferenciada\` de um CT-e **existente no sandbox** ->
-  rejeicoes **320** (complemento), **321** (anulacao), **319** (substituto), **494** (referencia inexistente)
+**Validacoes reais aplicadas (MOC CT-e 4.00, Anexo I)** - rejeicao volta HTTP 200 com o cStat oficial:
+- Emitente: CNPJ **207**, IE nao informada **229** / invalida pelo DV da UF **209**, municipio **713**/**712**
+- Remetente/destinatario/expedidor/recebedor/tomador: CNPJ, CPF, IE e municipio (ex.: **415**, **416**, **419**, **418**, **532**, **208**, **237**, **210**, **428**, **437**, **444**, **448**)
+- Participantes por tipo de servico **469**/**470**/**474**/**475**; tomador **460-463**, **481**, **482**, **617**, **799**
+- Municipio de inicio/termino **541**/**456**/**542**/**414**
+- CFOP: nao e de transporte **676**, matriz 5/6/7 **519**, 5932/6932 **524**/**908**
+- Valores: vRec > vTPrest **531**, limite **650**, ICMS != BC x aliquota **675**, valor da carga **581**
+- Documentos: **693**, **694**, **521**, **747**, chave NF-e **843**, NF-e duplicada **527**, chave CT-e anterior **844**, NF-e/CT-e cancelado no sandbox **652**/**750**
+- Modal rodoviario: RNTRC (ANTT) diferente de 8 digitos/ISENTO -> **580**
+- Complemento (**849**, **267**, **655**, **491**, **269**, **800-803**, **811**, **812**, **835**) e Substituto (**847**, **568**, **569**, **571**, **510**, **553**, **563**, **511**, **512**, **550**, **551**, **559**, **560**, **834**)
+- Serie reservada 890-899 **670**; numero ja usado **204**
 
 **Detalhes**
 - \`numero\` e opcional: sem ele, o sandbox atribui o proximo numero da serie (por CNPJ + serie).

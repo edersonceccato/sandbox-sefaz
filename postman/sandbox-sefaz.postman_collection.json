@@ -128,7 +128,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"endereco\": {\n      \"uf\": \"SP\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"REMETENTE\"\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINO\"\n  },\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"valorTotal\": 900.0,\n  \"inicioPrestacao\": {\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"uf\": \"MT\"\n  },\n  \"carga\": {\n    \"produtoPredominante\": \"CONTAINER\",\n    \"pesoKg\": 24000\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\",\n      \"containers\": [\n        {\n          \"numero\": \"MSKU1234567\",\n          \"lacres\": [\n            \"ABC12345\",\n            \"XYZ98765\"\n          ]\n        }\n      ],\n      \"unidadeTransporte\": {\n        \"tipo\": \"1\",\n        \"id\": \"CARRETA-ABC1D23\",\n        \"lacres\": [\n          \"L001\"\n        ]\n      }\n    }\n  ]\n}"
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\",\n      \"containers\": [\n        {\n          \"numero\": \"MSKU1234567\",\n          \"lacres\": [\n            \"ABC12345\",\n            \"XYZ98765\"\n          ]\n        }\n      ],\n      \"unidadeTransporte\": {\n        \"tipo\": \"1\",\n        \"id\": \"CARRETA-ABC1D23\",\n        \"lacres\": [\n          \"L001\"\n        ]\n      }\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
             },
             "url": "{{baseUrl}}/cte/emitir"
           }
@@ -145,7 +145,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"endereco\": {\n      \"uf\": \"SP\",\n      \"municipio\": \"SANTOS\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"REMETENTE\"\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINO\"\n  },\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"1\",\n  \"valorTotal\": 500.0,\n  \"inicioPrestacao\": {\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"uf\": \"RJ\"\n  }\n}"
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"1\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    },\n    {\n      \"tipo\": \"CTE\",\n      \"chave\": \"{{chaveCte}}\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
             },
             "url": "{{baseUrl}}/cte/emitir"
           }
@@ -162,7 +162,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"endereco\": {\n      \"uf\": \"SP\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"REMETENTE\"\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINO\"\n  },\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"3\",\n  \"valorTotal\": 700.0\n}"
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"tomador\": \"expedidor\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"3\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"CTE\",\n      \"chave\": \"{{chaveCte}}\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\",\n  \"expedidor\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"recebedor\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  }\n}"
             },
             "url": "{{baseUrl}}/cte/emitir"
           }
@@ -179,7 +179,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"endereco\": {\n      \"uf\": \"SP\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"REMETENTE\"\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINO\"\n  },\n  \"tpCTe\": \"1\",\n  \"tpServico\": \"0\",\n  \"valorTotal\": 120.0,\n  \"chaveReferenciada\": \"{{chaveCte}}\"\n}"
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"1\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 120.0,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 120.0\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 120.0,\n    \"pICMS\": 7,\n    \"vICMS\": 8.4\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\",\n  \"chaveReferenciada\": \"{{chaveCte}}\"\n}"
             },
             "url": "{{baseUrl}}/cte/emitir"
           }
@@ -196,7 +196,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"endereco\": {\n      \"uf\": \"SP\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"REMETENTE\"\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINO\"\n  },\n  \"tpCTe\": \"3\",\n  \"tpServico\": \"0\",\n  \"valorTotal\": 800.0,\n  \"chaveReferenciada\": \"{{chaveCte}}\"\n}"
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"3\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\",\n  \"chaveReferenciada\": \"{{chaveCte}}\"\n}"
             },
             "url": "{{baseUrl}}/cte/emitir"
           }
@@ -213,7 +213,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpjInvalido}}\",\n    \"nome\": \"X\"\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"R\"\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"D\"\n  },\n  \"valorTotal\": 10.0\n}"
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"11222333000182\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
             },
             "url": "{{baseUrl}}/cte/emitir"
           }
@@ -230,7 +230,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"TREINO\",\n    \"endereco\": {\n      \"uf\": \"SP\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"R\"\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"D\"\n  },\n  \"valorTotal\": 10.0,\n  \"_simular\": \"528\"\n}"
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\",\n  \"_simular\": \"528\"\n}"
             },
             "url": "{{baseUrl}}/cte/emitir"
           }
@@ -274,6 +274,712 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/documentos/{{chaveCte}}/visualizar"
+          }
+        }
+      ]
+    },
+    {
+      "name": "CT-e - Rejeicoes SEFAZ (MOC 4.00)",
+      "description": "Uma requisicao por regra de validacao do MOC CT-e 4.00 (Anexo I). Cada uma altera o CT-e Normal para violar a regra e testa o cStat oficial. Rode 'Emitir CT-e Normal' antes (preenche {{chaveCte}}). O catalogo completo (393 rejeicoes) esta em GET /catalogos/cte e todas podem ser forcadas com _simular.",
+      "item": [
+        {
+          "name": "209 - IE do emitente invalida (DV)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 209', ()=>pm.expect(j.cstat).to.eql('209'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"110042490115\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "229 - IE do emitente nao informada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 229', ()=>pm.expect(j.cstat).to.eql('229'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "713 - Municipio do emitente inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 713', ()=>pm.expect(j.cstat).to.eql('713'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548501\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "415 - CNPJ do remetente invalido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 415', ()=>pm.expect(j.cstat).to.eql('415'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"11222333000182\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "419 - IE do remetente invalida",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 419', ()=>pm.expect(j.cstat).to.eql('419'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"110042490115\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "237 - CPF do destinatario invalido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 237', ()=>pm.expect(j.cstat).to.eql('237'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"52998224726\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "469 - Remetente nao informado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 469', ()=>pm.expect(j.cstat).to.eql('469'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "461 - Tomador = expedidor sem expedidor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 461', ()=>pm.expect(j.cstat).to.eql('461'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"expedidor\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "481 - Tomador contribuinte (indIEToma=1) sem IE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 481', ()=>pm.expect(j.cstat).to.eql('481'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\",\n  \"indIEToma\": \"1\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "456 - Municipio de inicio diverge da UF",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 456', ()=>pm.expect(j.cstat).to.eql('456'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "541 - Municipio de inicio inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 541', ()=>pm.expect(j.cstat).to.eql('541'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518801\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "676 - CFOP que nao e de transporte (5102)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 676', ()=>pm.expect(j.cstat).to.eql('676'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"5102\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "519 - CFOP interno (5353) em prestacao SP->MT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 519', ()=>pm.expect(j.cstat).to.eql('519'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"5353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "524 - Inicio fora da UF do emitente sem 5932/6932",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 524', ()=>pm.expect(j.cstat).to.eql('524'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3304557\",\n    \"municipio\": \"RIO DE JANEIRO\",\n    \"uf\": \"RJ\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "908 - 6932 com inicio na UF do emitente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 908', ()=>pm.expect(j.cstat).to.eql('908'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6932\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "580 - RNTRC (ANTT) invalido no modal rodoviario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 580', ()=>pm.expect(j.cstat).to.eql('580'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"123\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "531 - Valor a receber maior que a prestacao",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 531', ()=>pm.expect(j.cstat).to.eql('531'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\",\n  \"valorReceber\": 99999.0\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "675 - ICMS diferente de BC x aliquota",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 675', ()=>pm.expect(j.cstat).to.eql('675'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 100.0\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "581 - Valor da carga nao informado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 581', ()=>pm.expect(j.cstat).to.eql('581'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "693 - Sem documentos transportados",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 693', ()=>pm.expect(j.cstat).to.eql('693'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "521 - Subcontratacao sem CT-e anterior",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 521', ()=>pm.expect(j.cstat).to.eql('521'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"1\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "843 - Chave de NF-e com DV errado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 843', ()=>pm.expect(j.cstat).to.eql('843'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069048\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "527 - NF-e duplicada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 527', ()=>pm.expect(j.cstat).to.eql('527'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    },\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "267 - Complemento de CT-e inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 267', ()=>pm.expect(j.cstat).to.eql('267'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"1\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\",\n  \"chaveReferenciada\": \"35261211222333000181570010009999991123456788\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "215 - tpCTe=2 (Anulacao extinta no leiaute 4.00)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j=pm.response.json(); pm.test('cStat 215', ()=>pm.expect(j.cstat).to.eql('215'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"2\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"35260711222333000181550010000003211000069047\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\",\n  \"chaveReferenciada\": \"{{chaveCte}}\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
           }
         }
       ]
