@@ -34,10 +34,9 @@ import { DadosEmitirCte, DadosCancelarCte } from './cte.schemas'
 // NF-e de outros sistemas, etc.) ficam disponiveis so via _simular.
 
 const UFS_IBGE = Object.values(CODIGO_UF)
-// CFOPs de prestacao de servico de transporte (5/6.351 a 5/6.360, 7.358),
-// transporte em UF diversa (5/6.932), anulacao de transporte (x.206) e outras (x.949).
-// ponytail: lista fixa; trocar pela tabela de CFOP da SEFAZ se precisar de outro caso.
-const CFOP_TRANSPORTE = /^([56]35\d|[56]360|7358|[56]932|[567]206|[567]949)$/
+// CFOPs de prestacao de servico de transporte (regra 676): grupo x.350 (351 a 357, 359, 360 -
+// o x.358 NAO existe), 7.358 (exterior) e 5/6.932 (prestacao iniciada em UF diversa da do prestador).
+const CFOP_TRANSPORTE = new Set(['5351', '5352', '5353', '5354', '5355', '5356', '5357', '5359', '5360', '6351', '6352', '6353', '6354', '6355', '6356', '6357', '6359', '6360', '7358', '5932', '6932'])
 const CFOP_OUTRA_UF = ['5932', '6932']
 // UFs que nao aceitam tomador "contribuinte isento" (regra 617).
 const UFS_SEM_ISENTO = ['AM', 'BA', 'CE', 'GO', 'MG', 'MS', 'MT', 'PE', 'RN', 'SE', 'SP']
@@ -170,7 +169,7 @@ async function regraVioladaCte(dados: DadosEmitirCte): Promise<string | null> {
 
   // CFOP
   const cfop = dados.cfop
-  if (!CFOP_TRANSPORTE.test(cfop)) return '676'
+  if (!CFOP_TRANSPORTE.has(cfop)) return '676'
   if (ufFim) {
     const inicioEsperado = ufFim === 'EX' ? '7' : ufIni === ufFim ? '5' : '6'
     if (cfop[0] !== inicioEsperado) return '519'

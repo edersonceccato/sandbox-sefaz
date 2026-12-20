@@ -92,6 +92,9 @@ async function main() {
 
   // CFOP
   await esperar('CFOP de venda (nao e transporte)', com((p) => (p.cfop = '5102')), '676')
+  await esperar('CFOP 6358 (nao existe)', com((p) => (p.cfop = '6358')), '676')
+  await esperar('CFOP 6949 (nao e de transporte)', com((p) => (p.cfop = '6949')), '676')
+  await esperar('CFOP 6351 (transporte p/ transportadora)', com((p) => (p.cfop = '6351')), '100')
   await esperar('CFOP 5353 em prestacao interestadual', com((p) => (p.cfop = '5353')), '519')
   await esperar('CFOP 7358 sem destino exterior', com((p) => (p.cfop = '7358')), '519')
   await esperar('inicio em outra UF sem 5932/6932', com((p) => (p.inicioPrestacao = { codMunicipio: '3304557', municipio: 'RIO DE JANEIRO', uf: 'RJ' })), '524')
