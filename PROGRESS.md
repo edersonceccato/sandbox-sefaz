@@ -218,3 +218,13 @@ Banco vazio, todos os testes rodados duas vezes seguidas, com saída 0:
 NF-e 126 verificações · NFS-e 105 · CIOT/VPO 84 · CT-e e MDF-e todos os cenários.
 Coleção Postman executada inteira. Código de barras e QR Code lidos por leitor.
 O detalhe das mudanças está no CLAUDE.md, seção "Auditoria de todos os documentos".
+
+## 2026-12-27 — Eventos, consultas e documentos novos
+
+Entraram: NFC-e, CT-e OS e CT-e Simplificado; NF-e no regime normal; IBS/CBS na NF-e e na NFS-e;
+carta de correção, comprovante de entrega, desacordo, condutor e NF-e no MDF-e, retificação e
+encerramento do CIOT, substituição da NFS-e; status do serviço, MDF-e não encerrados e PDF "CANCELADA".
+
+Os 7 scripts de teste rodaram duas vezes cada, com saída 0 e nenhum erro 500:
+NF-e 284 verificações · NFC-e 82 · NFS-e 179 · CIOT/VPO 124 · CT-e, CT-e OS e MDF-e todos os cenários.
+Coleção Postman (126 requisições) executada inteira em banco vazio. Nada foi comparado com a SEFAZ real.

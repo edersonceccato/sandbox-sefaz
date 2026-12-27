@@ -29,13 +29,13 @@ declare module 'fastify' {
 // ── Tags: viram os grupos do Swagger UI, na ordem declarada ──
 export const TAGS = [
   { name: 'Sandbox', description: 'Status do servico e informacoes gerais do ambiente de treinamento' },
-  { name: 'NF-e', description: 'Nota Fiscal Eletronica (modelo 55) - emissao e cancelamento (prazo 24h)' },
-  { name: 'NFC-e', description: 'Nota Fiscal de Consumidor Eletronica (modelo 65)' },
-  { name: 'CT-e', description: 'Conhecimento de Transporte Eletronico (modelo 57) - emissao e cancelamento (prazo 7 dias, bloqueado por MDF-e ativo)' },
-  { name: 'CT-e OS', description: 'Conhecimento de Transporte Eletronico para Outros Servicos (modelo 67)' },
-  { name: 'MDF-e', description: 'Manifesto Eletronico de Documentos Fiscais (modelo 58) - emissao, encerramento (evento 132) e cancelamento (prazo 24h)' },
-  { name: 'NFS-e', description: 'Nota Fiscal de Servico Eletronica (Padrao Nacional) - emissao e cancelamento (prazo 30 dias)' },
-  { name: 'CIOT', description: 'Codigo Identificador da Operacao de Transporte (ANTT) - piso minimo de frete e cancelamento ate 24h antes da viagem' },
+  { name: 'NF-e', description: 'Nota Fiscal Eletronica (modelo 55) - emissao, cancelamento (prazo 24h), carta de correcao, comprovante de entrega e status do servico' },
+  { name: 'NFC-e', description: 'Nota Fiscal de Consumidor Eletronica (modelo 65) - emissao, cancelamento (prazo 30 minutos) e status do servico' },
+  { name: 'CT-e', description: 'Conhecimento de Transporte Eletronico (modelo 57) - emissao, CT-e Simplificado, cancelamento (prazo 7 dias, bloqueado por MDF-e ativo), carta de correcao, comprovante de entrega, desacordo e status do servico' },
+  { name: 'CT-e OS', description: 'Conhecimento de Transporte Eletronico para Outros Servicos (modelo 67) - transporte de pessoas, de valores e excesso de bagagem' },
+  { name: 'MDF-e', description: 'Manifesto Eletronico de Documentos Fiscais (modelo 58) - emissao, encerramento (evento 132), cancelamento (prazo 24h), inclusao de condutor e de NF-e, nao encerrados e status do servico' },
+  { name: 'NFS-e', description: 'Nota Fiscal de Servico Eletronica (Padrao Nacional) - emissao, substituicao e cancelamento (prazo 30 dias)' },
+  { name: 'CIOT', description: 'Codigo Identificador da Operacao de Transporte (ANTT) - piso minimo de frete, retificacao, encerramento e cancelamento ate 24h antes da viagem' },
   { name: 'Vale-Pedagio', description: 'Vale-Pedagio Obrigatorio (ANTT) - vedado pagamento em especie, fornecimento ate o embarque' },
   { name: 'Arquivos', description: 'Download e preview dos arquivos gerados: XML/JSON, PDF e XML do evento' },
   { name: 'Consulta', description: 'Consulta dos documentos emitidos e dos catalogos de codigos reais' },
@@ -81,14 +81,18 @@ Eles voltam na resposta e tambem ficam disponiveis em:
 - \`GET /documentos/{chave}/xml\` — XML (ou JSON de integracao, no CIOT/Vale-Pedagio)
 - \`GET /documentos/{chave}/pdf\` — PDF (\`?download=1\` forca o download)
 - \`GET /documentos/{chave}/evento\` — XML do evento de cancelamento/encerramento
+- \`GET /documentos/{chave}/eventos\` — lista dos eventos (carta de correcao, comprovante de entrega, condutor...)
 - \`GET /documentos/{chave}/visualizar\` — pagina HTML com o PDF e o XML lado a lado
+
+Depois do cancelamento ou da substituicao, o PDF sai com a marca **CANCELADA** ou **SUBSTITUIDA**.
 
 ### Prazos de cancelamento (configuraveis por variavel de ambiente)
 
 | Documento | Prazo |
 |---|---|
 | NF-e | 24 horas |
-| CT-e | 7 dias (**bloqueado** enquanto houver MDF-e AUTORIZADO transportando-o -> rejeicao **528**) |
+| NFC-e | 30 minutos (fixo) |
+| CT-e e CT-e OS | 7 dias (CT-e: **bloqueado** enquanto houver MDF-e AUTORIZADO transportando-o -> rejeicao **528**) |
 | MDF-e | 24 horas (precisa nao estar encerrado) |
 | NFS-e | 30 dias |
 | CIOT | ate **24h antes** do inicio da viagem |

@@ -12,7 +12,7 @@ clones dos documentos oficiais**:
   cancelamento (`procEventoCTe` etc.). CIOT e Vale-Pedágio devolvem o **JSON de
   integração** no formato das integradoras da ANTT.
 - **PDF com a mesma cara** dos documentos reais: **DACTE, DAMDFE, DANFSe v2.1 e
-  DANFE**, mais comprovantes de CIOT e Vale-Pedágio — com código de barras, QR
+  DANFE**, além de DACTE OS e DANFE NFC-e, mais comprovantes de CIOT e Vale-Pedágio — com código de barras, QR
   Code e a marca d'água diagonal de treinamento.
 
 > ⚠️ **NADA DISSO TEM VALOR FISCAL OU LEGAL.** Todo XML e PDF trazem a marca
@@ -56,11 +56,13 @@ O que o pessoal encontra lá:
 
 | Documento | Emissão | Cancelamento | Regras especiais |
 |-----------|:-------:|:------------:|------------------|
-| **NF-e** (mod. 55) | ✅ | ✅ (24h) | Finalidade Complementar (`finNFe=2`) exige NF-e referenciada |
-| **CT-e** (mod. 57) | ✅ | ✅ (7 dias) | ~90 regras reais do MOC 4.00 (CFOP, IE, RNTRC, municípios, tomador...); **bloqueio por MDF-e ativo (528)** |
-| **MDF-e** (mod. 58) | ✅ | ✅ (24h) | **Encerramento (132)** + vínculo com CT-e/NF-e transportados |
-| **NFS-e** (Nacional) | ✅ | ✅ (30d, configurável) | Padrão Nacional (SEFIN/SPED): `NFSe` + `DPS`, DANFSe v2.1 |
-| **CIOT** (ANTT) | ✅ | ✅ (até 24h antes do início) | **Frete abaixo do piso mínimo bloqueia a geração** |
+| **NF-e** (mod. 55) | ✅ | ✅ (24h) | Simples e regime normal (ICMS, ST, DIFAL, IPI, PIS, COFINS, IBS/CBS); carta de correção e comprovante de entrega |
+| **NFC-e** (mod. 65) | ✅ | ✅ (30 min) | QR Code versão 3, bobina de 80 mm, formas de pagamento e troco |
+| **CT-e** (mod. 57) | ✅ | ✅ (7 dias) | ~90 regras reais do MOC 4.00 (CFOP, IE, RNTRC, municípios, tomador...); **bloqueio por MDF-e ativo (528)**; CT-e Simplificado; carta de correção, comprovante de entrega e desacordo |
+| **CT-e OS** (mod. 67) | ✅ | ✅ (7 dias) | Transporte de pessoas, de valores e excesso de bagagem |
+| **MDF-e** (mod. 58) | ✅ | ✅ (24h) | **Encerramento (132)** + vínculo com CT-e/NF-e transportados; inclusão de condutor e de NF-e; consulta de não encerrados |
+| **NFS-e** (Nacional) | ✅ | ✅ (30d, configurável) | Padrão Nacional (SEFIN/SPED): `NFSe` + `DPS`, DANFSe v2.1; IBS/CBS e substituição |
+| **CIOT** (ANTT) | ✅ | ✅ (até 24h antes do início) | **Frete abaixo do piso mínimo bloqueia a geração**; retificação e encerramento |
 | **Vale-Pedágio** (ANTT) | ✅ | ✅ | Não permite pagamento em espécie; até o embarque |
 
 ### Tipos de CT-e cobertos
@@ -245,14 +247,35 @@ NFS-e, o número do CIOT ou o código do Vale-Pedágio — todos retornados no c
 |--------|------|-----------|
 | POST | `/nfe/emitir` | Emite NF-e |
 | POST | `/nfe/cancelar` | Cancela NF-e |
+| POST | `/nfe/carta-correcao` | Carta de correção (evento 110110, até 20 por nota) |
+| POST | `/nfe/comprovante-entrega` | Comprovante de entrega (110130). Para desfazer: `/nfe/comprovante-entrega/cancelar` |
+| GET | `/nfe/status?uf=SP` | Status do serviço (107; 108 e 109 com `_simular`) |
+| POST | `/nfce/emitir` | Emite NFC-e |
+| POST | `/nfce/cancelar` | Cancela NFC-e (30 minutos) |
+| GET | `/nfce/status?uf=SP` | Status do serviço |
 | POST | `/cte/emitir` | Emite CT-e (todos os tpCTe/tpServico) |
+| POST | `/cte/simplificado/emitir` | Emite CT-e Simplificado (várias entregas num CT-e só) |
 | POST | `/cte/cancelar` | Cancela CT-e (bloqueia se MDF-e ativo) |
+| POST | `/cte/carta-correcao` | Carta de correção (evento 110110) |
+| POST | `/cte/comprovante-entrega` | Comprovante de entrega (110180). Para desfazer: `/cte/comprovante-entrega/cancelar` |
+| POST | `/cte/desacordo` | Prestação em desacordo, do tomador (610110). Para desfazer: `/cte/desacordo/cancelar` |
+| GET | `/cte/status?uf=SP` | Status do serviço |
+| POST | `/cteos/emitir` | Emite CT-e OS |
+| POST | `/cteos/cancelar` | Cancela CT-e OS |
+| GET | `/cteos/status?uf=SP` | Status do serviço |
 | POST | `/mdfe/emitir` | Emite MDF-e e vincula CT-e/NF-e |
 | POST | `/mdfe/encerrar` | Encerra MDF-e (evento 132) |
 | POST | `/mdfe/cancelar` | Cancela MDF-e |
+| POST | `/mdfe/incluir-condutor` | Inclui condutor (evento 110114) |
+| POST | `/mdfe/incluir-dfe` | Inclui NF-e em MDF-e emitido com `carregamentoPosterior: true` (110115) |
+| GET | `/mdfe/nao-encerrados?documento=` | MDF-e ainda não encerrados do emitente (111/112) |
+| GET | `/mdfe/status` | Status do serviço |
 | POST | `/nfse/emitir` | Emite NFS-e |
+| POST | `/nfse/substituir` | Emite a NFS-e nova e cancela a original por substituição |
 | POST | `/nfse/cancelar` | Cancela NFS-e |
 | POST | `/ciot/emitir` | Gera CIOT |
+| POST | `/ciot/retificar` | Retifica CIOT |
+| POST | `/ciot/encerrar` | Encerra CIOT |
 | POST | `/ciot/cancelar` | Cancela CIOT |
 | POST | `/vale-pedagio/emitir` | Emite Vale-Pedágio |
 | POST | `/vale-pedagio/cancelar` | Cancela Vale-Pedágio |
@@ -263,6 +286,7 @@ NFS-e, o número do CIOT ou o código do Vale-Pedágio — todos retornados no c
 | GET | `/documentos/:chave/xml` | Baixa o **XML** (ou **JSON**, no caso de CIOT/VPO) como arquivo |
 | GET | `/documentos/:chave/pdf` | Abre o **PDF** no navegador (`?download=1` força o download) |
 | GET | `/documentos/:chave/evento` | Baixa o XML do **evento de cancelamento** (se houver) |
+| GET | `/documentos/:chave/eventos` | Lista os **eventos** do documento (carta de correção, entrega, condutor...) |
 | GET | `/documentos/:chave/visualizar` | **Página de preview** (HTML): mostra o PDF embutido, o XML e botões para baixar tudo na sua máquina |
 
 ### Documentação
@@ -309,9 +333,33 @@ Os participantes seguem o formato rico `{ "documento": "<CPF/CNPJ>", "nome": "..
   "valorTotal": 1500.50
 }
 ```
-O emitente é sempre tratado como **Simples Nacional** (CRT 1); regime normal, IPI, ST e IBS/CBS ainda não são simulados.
+Sem `emitente.crt`, o emitente é do **Simples Nacional** (CRT 1) e os impostos podem faltar. No **regime normal** (`"crt": "3"`),
+cada item leva `impostos`; o que não vier calculado (base, valor) o sandbox calcula, e o que vier ele confere como a SEFAZ:
+```json
+"impostos": {
+  "icms": { "cst": "00", "pICMS": 18 },
+  "ipi": { "cst": "50", "pIPI": 10 },
+  "pis": { "cst": "01", "pPIS": 1.65 },
+  "cofins": { "cst": "01", "pCOFINS": 7.6 },
+  "ibsCbs": { "cst": "000", "cClassTrib": "000001" }
+}
+```
+Substituição tributária (`pMVAST`, `pICMSST`) e DIFAL (`icmsUfDest`) têm exemplo pronto na coleção Postman.
+No regime normal, item sem `ibsCbs` é rejeitado (**1115**), como na homologação da SEFAZ.
 
 NF-e Complementar: `"finNFe": "2"` + `"chaveReferenciada": "<44 dígitos>"`.
+
+### NFC-e — emissão
+```json
+{
+  "emitente": { "...": "igual ao da NF-e" },
+  "itens": [ { "descricao": "CAFE TORRADO 500G", "ncm": "09012100", "cfop": "5102", "unidade": "UN", "quantidade": 2, "valorUnitario": 18.90 } ],
+  "valorTotal": 37.80,
+  "pagamentos": [ { "meio": "01", "valor": 50 } ],
+  "troco": 12.20
+}
+```
+`destinatario` é opcional até R$ 10.000,00. Cartão e PIX pedem o grupo `cartao` em cada pagamento (**391**).
 
 ### CT-e — emissão
 ```json
@@ -430,7 +478,8 @@ O cancelamento usa `chaveAcesso = "<chave de 50 dígitos>"` (retornada na emiss�
   "veiculo": { "placa": "ABC1D23" },
   "carga": { "origem": "Sao Paulo/SP", "destino": "Rio de Janeiro/RJ", "pesoKg": 15000 },
   "frete": { "valor": 5000.00, "formaPagamento": "PIX", "pisoMinimo": 3000.00 },
-  "inicioViagem": "2026-12-31T08:00:00Z"
+  "inicioViagem": "2026-12-31T08:00:00Z",
+  "fimViagem": "2027-01-05T18:00:00Z"
 }
 ```
 Troque `inicioViagem` por uma data entre hoje e 30 dias à frente (fora disso: `CIOT-208`/`CIOT-271`).
@@ -467,7 +516,7 @@ apenas emitido/autorizado).
 
 ## Coleção Postman
 
-Importe `postman/sandbox-sefaz.postman_collection.json` (7 pastas, 48 requests). Vem com:
+Importe `postman/sandbox-sefaz.postman_collection.json` (15 pastas, 126 requests). Vem com:
 - Todas as rotas (emissão, cancelamento, download de XML/PDF e preview), agrupadas
   por documento, **com os corpos já preenchidos** com todos os campos que a
   SEFAZ/ANTT pedem (CNPJ/CPF válidos por módulo 11).
@@ -494,14 +543,33 @@ de cada catálogo e o que ficou como **aproximação**.
 | **NF-e** (`cStat`) | [MOC 7.0, Anexo I](https://www.confaz.fazenda.gov.br/legislacao/arquivo-manuais/moc7-anexo-i-leiaute-e-rv.pdf) e notas técnicas, com complemento de [`nfephp-org/sped-nfe`](https://github.com/nfephp-org/sped-nfe). | 934 códigos em `src/catalogos/nfe-moc7.ts`. |
 | **CT-e** (`cStat`) | **Tabela oficial completa de rejeições do MOC CT-e 4.00, Anexo I** (393 códigos, incluindo as NTs da reforma tributária), transcrita de [buscadorncm.com.br/cte/rejeicoes](https://buscadorncm.com.br/cte/rejeicoes) para `src/catalogos/cte-moc400.ts`. Códigos de status/evento fora dessa tabela (100, 101, 135, 217, 220, **528**...) continuam em `cte.ts`. | Completo. Os códigos antigos 306/319/320/321/489/490 tinham significado errado e foram corrigidos pelo texto oficial. |
 | **MDF-e** (`cStat`) | **MOC MDF-e 3.00b** e notas técnicas 2024.001, 2024.002, 2025.001 e 2026.001 ([portal SVRS](https://dfe-portal.svrs.rs.gov.br/Mdfe/Documentos)); tabela de rejeições em `src/catalogos/mdfe-moc300.ts`. | 219 rejeições oficiais. Só o modal rodoviário é simulado; os demais rejeitam com 580. |
-| **NFS-e** | [Documentação técnica do Sistema Nacional NFS-e](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica), leiaute 1.02: XML `NFSe` + `DPS`, evento `e101101` e **DANFSe v2.1**. | Códigos `E` **oficiais** (Anexos I e II). `A000`/`A001` (sucesso) são marcadores **deste sandbox**: a API real não devolve código de sucesso. O grupo IBS/CBS ainda não é emitido. |
+| **NFS-e** | [Documentação técnica do Sistema Nacional NFS-e](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica), leiaute 1.02: XML `NFSe` + `DPS`, evento `e101101` e **DANFSe v2.1**. | Códigos `E` **oficiais** (Anexos I e II). `A000`/`A001` (sucesso) são marcadores **deste sandbox**: a API real não devolve código de sucesso. |
 | **CIOT** (ANTT) | Regras reais da **Resolução ANTT nº 6.078 / Portaria SUROC nº 16/2026**: CIOT obrigatório para todo transporte remunerado; **frete abaixo do piso mínimo bloqueia a geração**; cancelamento até **24h antes do início**; encerramento em até 5 dias. | Códigos `CIOT-000` a `CIOT-110` são marcadores **deste sandbox**. Os `CIOT-2xx`/`CIOT-3xx` são o prefixo mais o **código oficial da ANTT** ([DCS PEF v1.2](https://www.gov.br/antt/pt-br/assuntos/cargas/ciot-para-todos-1/dcs_pef_v1-2.pdf)). Equivalências no cabeçalho de `src/catalogos/ciot.ts`. |
 | **Vale-Pedágio** (ANTT) | **Lei nº 10.209/2001** + regulamentação ANTT (Lei 10.561/2002): obrigatório no transporte de carga; responsabilidade do embarcador; fornecido **até o embarque**; **vedada antecipação em espécie**; multa de R$ 3.000/veículo/viagem. | ⚠️ **APROXIMAÇÃO nos códigos.** Sem tabela numérica oficial. Os códigos `VP-xxx` são marcadores **deste sandbox**; as **regras** são reais. |
 
 ### Prazos de cancelamento
-- **NF-e**: 24h · **CT-e**: 7 dias · **MDF-e**: 24h · **NFS-e**: 30 dias (configurável, varia por município)
+- **NF-e**: 24h · **NFC-e**: 30 minutos · **CT-e e CT-e OS**: 7 dias · **MDF-e**: 24h · **NFS-e**: 30 dias (configurável, varia por município)
 - **CIOT**: até **24h antes do início** do transporte (pesquisado — ANTT)
 - **Vale-Pedágio**: sem prazo legal específico de cancelamento na fonte pesquisada
+
+---
+
+## Testes
+
+Com a API no ar e um banco de teste, cada documento tem o seu script de ponta a ponta:
+
+```bash
+BASE_URL=http://localhost:3333 npx tsx scripts/testar-nfe.ts
+# também: testar-nfce, testar-erros-cte, testar-cteos, testar-mdfe, testar-nfse, testar-ciot-vpo
+```
+
+## O que o sandbox ainda não simula
+
+- Autorização em contingência (EPEC, NFC-e off-line), BP-e e GTV-e.
+- NF-e: ICMS desonerado e monofásico, MEI (CRT 4) e IBS/CBS fora dos CST 000, 200 e 410.
+- MDF-e: só o modal rodoviário, sem os eventos de pagamento.
+- Regras que dependem de cadastro oficial (IE ativa, razão social, documentos de outros sistemas): use `_simular`.
+- Autenticação: quem acessa a API vê todos os documentos. Não use dados reais.
 
 ---
 
@@ -514,7 +582,7 @@ src/
   database/         # cliente Prisma (singleton)
   docs/             # Swagger/OpenAPI (config + payloads de exemplo)
   modules/          # um módulo por documento (routes, schemas, service)
-    nfe/ cte/ mdfe/ nfse/ ciot/ valepedagio/ consulta/ arquivos/
+    nfe/ nfce/ cte/ cteos/ mdfe/ nfse/ ciot/ valepedagio/ consulta/ arquivos/
   shared/
     motor/          # motor comum de emissão e cancelamento (+ _simular)
     xml/            # geração de XML fiel (cte.xml, mdfe.xml, nfse.xml, nfe.xml, ciot-vpo)

@@ -10,8 +10,11 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "// Inicio da viagem sempre 7 dias a frente (data fixa venceria).",
-          "pm.collectionVariables.set('inicioViagem', new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString());"
+          "// Datas sempre no futuro (data fixa venceria).",
+          "const dia = 24 * 60 * 60 * 1000;",
+          "pm.collectionVariables.set('hoje', new Date().toISOString());",
+          "pm.collectionVariables.set('inicioViagem', new Date(Date.now() + 7 * dia).toISOString());",
+          "pm.collectionVariables.set('fimViagem', new Date(Date.now() + 12 * dia).toISOString());"
         ]
       }
     }
@@ -59,6 +62,82 @@
     },
     {
       "key": "codigoVp",
+      "value": ""
+    },
+    {
+      "key": "nfeTransportada1",
+      "value": ""
+    },
+    {
+      "key": "chaveCteEventos",
+      "value": ""
+    },
+    {
+      "key": "protocoloEntregaCte",
+      "value": ""
+    },
+    {
+      "key": "protocoloDesacordo",
+      "value": ""
+    },
+    {
+      "key": "nfeTransportada2",
+      "value": ""
+    },
+    {
+      "key": "nfeTransportada3",
+      "value": ""
+    },
+    {
+      "key": "chaveCteSimplificado",
+      "value": ""
+    },
+    {
+      "key": "chaveGtve",
+      "value": ""
+    },
+    {
+      "key": "chaveBpe",
+      "value": ""
+    },
+    {
+      "key": "chaveCteos",
+      "value": ""
+    },
+    {
+      "key": "chaveMdfePosterior",
+      "value": ""
+    },
+    {
+      "key": "chaveNfeEventos",
+      "value": ""
+    },
+    {
+      "key": "protocoloEntregaNfe",
+      "value": ""
+    },
+    {
+      "key": "chaveNfce",
+      "value": ""
+    },
+    {
+      "key": "chaveNfseOriginal",
+      "value": ""
+    },
+    {
+      "key": "hoje",
+      "value": ""
+    },
+    {
+      "key": "fimViagem",
+      "value": ""
+    },
+    {
+      "key": "ciotEncerrar",
+      "value": ""
+    },
+    {
+      "key": "ciotFracionado",
       "value": ""
     }
   ],
@@ -1057,6 +1136,500 @@
       ]
     },
     {
+      "name": "CT-e - Eventos, Simplificado e status",
+      "item": [
+        {
+          "name": "Preparar - emitir CT-e para os eventos",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const hoje = new Date();",
+                  "const aamm = String(hoje.getFullYear()).slice(2) + String(hoje.getMonth() + 1).padStart(2, \"0\");",
+                  "const chave = (modelo, numero) => {",
+                  "  const base = \"35\" + aamm + \"11222333000181\" + modelo + \"001\" + String(numero).padStart(9, \"0\") + \"100006904\";",
+                  "  let soma = 0, peso = 2;",
+                  "  for (let i = base.length - 1; i >= 0; i--) { soma += Number(base[i]) * peso; peso = peso === 9 ? 2 : peso + 1; }",
+                  "  const resto = soma % 11;",
+                  "  return base + (resto < 2 ? 0 : 11 - resto);",
+                  "};",
+                  "pm.collectionVariables.set('nfeTransportada1', chave('55', 321));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.chaveAcesso) pm.collectionVariables.set('chaveCteEventos', j.chaveAcesso);",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"remetente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"DESTINATARIO EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"AVENIDA MODELO\",\n      \"numero\": \"3000\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"5108402\",\n      \"municipio\": \"VARZEA GRANDE\",\n      \"uf\": \"MT\",\n      \"cep\": \"78120850\"\n    }\n  },\n  \"tomador\": \"destinatario\",\n  \"tpCTe\": \"0\",\n  \"tpServico\": \"0\",\n  \"serie\": 1,\n  \"cfop\": \"6353\",\n  \"naturezaOperacao\": \"TRANSPORTE RODOVIARIO DE CARGAS\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3518800\",\n    \"municipio\": \"GUARULHOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"5108402\",\n    \"municipio\": \"VARZEA GRANDE\",\n    \"uf\": \"MT\"\n  },\n  \"valorTotal\": 16911.16,\n  \"componentes\": [\n    {\n      \"nome\": \"VALOR FRETE\",\n      \"valor\": 16178.86\n    },\n    {\n      \"nome\": \"VALOR PEDAGIO\",\n      \"valor\": 732.3\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"vBC\": 16911.16,\n    \"pICMS\": 7,\n    \"vICMS\": 1183.78\n  },\n  \"carga\": {\n    \"valorCarga\": 219241.86,\n    \"produtoPredominante\": \"OUTROS\",\n    \"pesoKg\": 15855\n  },\n  \"documentos\": [\n    {\n      \"tipo\": \"NFE\",\n      \"chave\": \"{{nfeTransportada1}}\"\n    }\n  ],\n  \"rntrc\": \"00000000\",\n  \"observacoes\": \"Seguro EXEMPLO Ap. 0000000001. Motorista TREINAMENTO. Tracao ABC1D23.\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/emitir"
+          }
+        },
+        {
+          "name": "Comprovante de entrega (135)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.protocolo) pm.collectionVariables.set('protocoloEntregaCte', j.protocolo);",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveCteEventos}}\",\n  \"recebedor\": {\n    \"nome\": \"RECEBEDOR DE TREINAMENTO\",\n    \"documento\": \"123456789\"\n  },\n  \"imagemBase64\": \"aW1hZ2VtIGRvIGNvbXByb3ZhbnRl\",\n  \"latitude\": -15.6467,\n  \"longitude\": -56.1325,\n  \"nfes\": [\n    \"{{nfeTransportada1}}\"\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/cte/comprovante-entrega"
+          }
+        },
+        {
+          "name": "Cancelar CT-e entregue (REJEICAO 862)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 862', () => pm.expect(j.cstat).to.eql('862'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveCteEventos}}\",\n  \"justificativa\": \"Cancelamento de teste do conhecimento de transporte eletronico\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/cancelar"
+          }
+        },
+        {
+          "name": "Cancelar o comprovante de entrega (135)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveCteEventos}}\",\n  \"protocoloEvento\": \"{{protocoloEntregaCte}}\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/comprovante-entrega/cancelar"
+          }
+        },
+        {
+          "name": "Prestacao em desacordo (135)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.protocolo) pm.collectionVariables.set('protocoloDesacordo', j.protocolo);",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveCteEventos}}\",\n  \"documentoTomador\": \"{{cpf}}\",\n  \"observacao\": \"Valor do frete diferente do combinado\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/desacordo"
+          }
+        },
+        {
+          "name": "Cancelar o desacordo (135)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveCteEventos}}\",\n  \"documentoTomador\": \"{{cpf}}\",\n  \"protocoloEvento\": \"{{protocoloDesacordo}}\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/desacordo/cancelar"
+          }
+        },
+        {
+          "name": "Carta de correcao (135)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveCteEventos}}\",\n  \"correcoes\": [\n    {\n      \"grupo\": \"compl\",\n      \"campo\": \"xObs\",\n      \"valor\": \"ENTREGAR SOMENTE EM HORARIO COMERCIAL\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/cte/carta-correcao"
+          }
+        },
+        {
+          "name": "Listar os eventos do CT-e",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/documentos/{{chaveCteEventos}}/eventos"
+          }
+        },
+        {
+          "name": "Emitir CT-e Simplificado com duas entregas (100)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const hoje = new Date();",
+                  "const aamm = String(hoje.getFullYear()).slice(2) + String(hoje.getMonth() + 1).padStart(2, \"0\");",
+                  "const chave = (modelo, numero) => {",
+                  "  const base = \"35\" + aamm + \"11222333000181\" + modelo + \"001\" + String(numero).padStart(9, \"0\") + \"100006904\";",
+                  "  let soma = 0, peso = 2;",
+                  "  for (let i = base.length - 1; i >= 0; i--) { soma += Number(base[i]) * peso; peso = peso === 9 ? 2 : peso + 1; }",
+                  "  const resto = soma % 11;",
+                  "  return base + (resto < 2 ? 0 : 11 - resto);",
+                  "};",
+                  "pm.collectionVariables.set('nfeTransportada1', chave('55', 1));",
+                  "pm.collectionVariables.set('nfeTransportada2', chave('55', 2));",
+                  "pm.collectionVariables.set('nfeTransportada3', chave('55', 3));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.chaveAcesso) pm.collectionVariables.set('chaveCteSimplificado', j.chaveAcesso);",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"tomador\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"cfop\": \"6353\",\n  \"rntrc\": \"12345678\",\n  \"icms\": {\n    \"cst\": \"00\",\n    \"pICMS\": 7\n  },\n  \"carga\": {\n    \"valorCarga\": 50000,\n    \"produtoPredominante\": \"ELETRONICOS\",\n    \"pesoKg\": 1200\n  },\n  \"entregas\": [\n    {\n      \"origem\": {\n        \"codMunicipio\": \"3548500\",\n        \"municipio\": \"SANTOS\"\n      },\n      \"destino\": {\n        \"codMunicipio\": \"5108402\",\n        \"municipio\": \"VARZEA GRANDE\"\n      },\n      \"valor\": 1000,\n      \"componentes\": [\n        {\n          \"nome\": \"FRETE PESO\",\n          \"valor\": 1000\n        }\n      ],\n      \"nfes\": [\n        \"{{nfeTransportada1}}\",\n        \"{{nfeTransportada2}}\"\n      ]\n    },\n    {\n      \"origem\": {\n        \"codMunicipio\": \"3548500\",\n        \"municipio\": \"SANTOS\"\n      },\n      \"destino\": {\n        \"codMunicipio\": \"5103403\",\n        \"municipio\": \"CUIABA\"\n      },\n      \"valor\": 500,\n      \"componentes\": [\n        {\n          \"nome\": \"FRETE PESO\",\n          \"valor\": 500\n        }\n      ],\n      \"nfes\": [\n        \"{{nfeTransportada3}}\"\n      ]\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/cte/simplificado/emitir"
+          }
+        },
+        {
+          "name": "Baixar PDF (DACTE do Simplificado)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/documentos/{{chaveCteSimplificado}}/pdf?download=1"
+          }
+        },
+        {
+          "name": "Status do servico (107)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cStat 107', () => pm.expect(pm.response.json().cstat).to.eql('107'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/cte/status?uf=SP"
+          }
+        }
+      ]
+    },
+    {
+      "name": "CT-e OS",
+      "item": [
+        {
+          "name": "Emitir CT-e OS - transporte de pessoas (100)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.chaveAcesso) pm.collectionVariables.set('chaveCteos', j.chaveAcesso);",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"tomador\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"tpServico\": \"6\",\n  \"cfop\": \"6357\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3548500\",\n    \"municipio\": \"SANTOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"4106902\",\n    \"municipio\": \"CURITIBA\",\n    \"uf\": \"PR\"\n  },\n  \"servico\": {\n    \"descricao\": \"FRETAMENTO DE PASSAGEIROS\",\n    \"quantidade\": 40\n  },\n  \"valorTotal\": 3500,\n  \"componentes\": [\n    {\n      \"nome\": \"FRETAMENTO\",\n      \"valor\": 3500\n    }\n  ],\n  \"icms\": {\n    \"cst\": \"00\",\n    \"pICMS\": 12\n  },\n  \"tributosFederais\": {\n    \"inss\": 385\n  },\n  \"modal\": {\n    \"taf\": \"123456789012\",\n    \"veiculo\": {\n      \"placa\": \"ABC1D23\",\n      \"renavam\": \"12345678901\",\n      \"uf\": \"SP\"\n    },\n    \"fretamento\": {\n      \"tipo\": \"2\"\n    }\n  },\n  \"seguros\": [\n    {\n      \"responsavel\": \"4\",\n      \"seguradora\": \"SEGURADORA EXEMPLO\",\n      \"apolice\": \"123\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/cteos/emitir"
+          }
+        },
+        {
+          "name": "Emitir CT-e OS - transporte de valores (100)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const hoje = new Date();",
+                  "const aamm = String(hoje.getFullYear()).slice(2) + String(hoje.getMonth() + 1).padStart(2, \"0\");",
+                  "const chave = (modelo, numero) => {",
+                  "  const base = \"35\" + aamm + \"11222333000181\" + modelo + \"001\" + String(numero).padStart(9, \"0\") + \"100006904\";",
+                  "  let soma = 0, peso = 2;",
+                  "  for (let i = base.length - 1; i >= 0; i--) { soma += Number(base[i]) * peso; peso = peso === 9 ? 2 : peso + 1; }",
+                  "  const resto = soma % 11;",
+                  "  return base + (resto < 2 ? 0 : 11 - resto);",
+                  "};",
+                  "pm.collectionVariables.set('chaveGtve', chave('64', 1));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"tomador\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"234567895000\",\n    \"nome\": \"REMETENTE EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"municipio\": \"GUARULHOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"tpServico\": \"7\",\n  \"cfop\": \"5359\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3548500\",\n    \"municipio\": \"SANTOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"3550308\",\n    \"municipio\": \"SAO PAULO\",\n    \"uf\": \"SP\"\n  },\n  \"servico\": {\n    \"descricao\": \"TRANSPORTE DE VALORES\"\n  },\n  \"valorTotal\": 800,\n  \"icms\": {\n    \"cst\": \"40\"\n  },\n  \"gtves\": [\n    {\n      \"chave\": \"{{chaveGtve}}\",\n      \"componentes\": [\n        {\n          \"tipo\": \"1\",\n          \"valor\": 500\n        },\n        {\n          \"tipo\": \"6\",\n          \"nome\": \"ESCOLTA\",\n          \"valor\": 300\n        }\n      ]\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/cteos/emitir"
+          }
+        },
+        {
+          "name": "Emitir CT-e OS - excesso de bagagem (100)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const hoje = new Date();",
+                  "const aamm = String(hoje.getFullYear()).slice(2) + String(hoje.getMonth() + 1).padStart(2, \"0\");",
+                  "const chave = (modelo, numero) => {",
+                  "  const base = \"35\" + aamm + \"11222333000181\" + modelo + \"001\" + String(numero).padStart(9, \"0\") + \"100006904\";",
+                  "  let soma = 0, peso = 2;",
+                  "  for (let i = base.length - 1; i >= 0; i--) { soma += Number(base[i]) * peso; peso = peso === 9 ? 2 : peso + 1; }",
+                  "  const resto = soma % 11;",
+                  "  return base + (resto < 2 ? 0 : 11 - resto);",
+                  "};",
+                  "pm.collectionVariables.set('chaveBpe', chave('63', 1));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"TRANSPORTADORA TREINO LTDA\",\n    \"fantasia\": \"TREINO - SANTOS - SP\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"complemento\": \"SALA 01\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\",\n      \"fone\": \"4730000000\"\n    }\n  },\n  \"tpServico\": \"8\",\n  \"cfop\": \"6357\",\n  \"inicioPrestacao\": {\n    \"codMunicipio\": \"3548500\",\n    \"municipio\": \"SANTOS\",\n    \"uf\": \"SP\"\n  },\n  \"terminoPrestacao\": {\n    \"codMunicipio\": \"4106902\",\n    \"municipio\": \"CURITIBA\",\n    \"uf\": \"PR\"\n  },\n  \"servico\": {\n    \"descricao\": \"EXCESSO DE BAGAGEM\",\n    \"quantidade\": 2\n  },\n  \"valorTotal\": 90,\n  \"icms\": {\n    \"cst\": \"00\",\n    \"pICMS\": 12\n  },\n  \"modal\": {\n    \"taf\": \"123456789012\"\n  },\n  \"documentosReferenciados\": [\n    {\n      \"chaveBpe\": \"{{chaveBpe}}\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/cteos/emitir"
+          }
+        },
+        {
+          "name": "Baixar PDF (DACTE OS)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/documentos/{{chaveCteos}}/pdf?download=1"
+          }
+        },
+        {
+          "name": "Cancelar CT-e OS (101)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 101', () => pm.expect(j.cstat).to.eql('101'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveCteos}}\",\n  \"justificativa\": \"Cancelamento de teste do CT-e para outros servicos\"\n}"
+            },
+            "url": "{{baseUrl}}/cteos/cancelar"
+          }
+        },
+        {
+          "name": "Status do servico (107)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cStat 107', () => pm.expect(pm.response.json().cstat).to.eql('107'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/cteos/status?uf=SP"
+          }
+        }
+      ]
+    },
+    {
       "name": "MDF-e",
       "item": [
         {
@@ -1250,6 +1823,182 @@
       ]
     },
     {
+      "name": "MDF-e - Condutor, NF-e posterior e consultas",
+      "item": [
+        {
+          "name": "Emitir MDF-e com carregamento posterior (100)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.chaveAcesso) pm.collectionVariables.set('chaveMdfePosterior', j.chaveAcesso);",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"INDUSTRIA TREINO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"41\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\"\n    }\n  },\n  \"tipoEmitente\": \"2\",\n  \"carregamentoPosterior\": true,\n  \"serie\": 1,\n  \"modal\": \"1\",\n  \"ufInicio\": \"SP\",\n  \"ufFim\": \"SP\",\n  \"municipioCarregamento\": {\n    \"codMunicipio\": \"3548500\",\n    \"municipio\": \"SANTOS\"\n  },\n  \"veiculo\": {\n    \"placa\": \"DEF4G56\",\n    \"renavam\": \"12345678900\",\n    \"uf\": \"SP\",\n    \"condutor\": {\n      \"nome\": \"MOTORISTA DE TREINAMENTO\",\n      \"cpf\": \"{{cpf}}\"\n    }\n  },\n  \"valorCarga\": 1000,\n  \"pesoKg\": 500\n}"
+            },
+            "url": "{{baseUrl}}/mdfe/emitir"
+          }
+        },
+        {
+          "name": "Incluir condutor (135)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveMdfePosterior}}\",\n  \"condutor\": {\n    \"nome\": \"SEGUNDO MOTORISTA DE TREINAMENTO\",\n    \"cpf\": \"{{cpf}}\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/mdfe/incluir-condutor"
+          }
+        },
+        {
+          "name": "Incluir NF-e (135)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const hoje = new Date();",
+                  "const aamm = String(hoje.getFullYear()).slice(2) + String(hoje.getMonth() + 1).padStart(2, \"0\");",
+                  "const chave = (modelo, numero) => {",
+                  "  const base = \"35\" + aamm + \"11222333000181\" + modelo + \"001\" + String(numero).padStart(9, \"0\") + \"100006904\";",
+                  "  let soma = 0, peso = 2;",
+                  "  for (let i = base.length - 1; i >= 0; i--) { soma += Number(base[i]) * peso; peso = peso === 9 ? 2 : peso + 1; }",
+                  "  const resto = soma % 11;",
+                  "  return base + (resto < 2 ? 0 : 11 - resto);",
+                  "};",
+                  "pm.collectionVariables.set('nfeTransportada1', chave('55', 321));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveMdfePosterior}}\",\n  \"municipioCarregamento\": {\n    \"codMunicipio\": \"3548500\",\n    \"municipio\": \"SANTOS\"\n  },\n  \"documentos\": [\n    {\n      \"chave\": \"{{nfeTransportada1}}\",\n      \"codMunDescarga\": \"3550308\",\n      \"municipioDescarga\": \"SAO PAULO\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/mdfe/incluir-dfe"
+          }
+        },
+        {
+          "name": "Consultar MDF-e nao encerrados (111)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cStat 111', () => pm.expect(pm.response.json().cstat).to.eql('111'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/mdfe/nao-encerrados?documento={{cnpj}}"
+          }
+        },
+        {
+          "name": "Encerrar o MDF-e (132)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 132', () => pm.expect(j.cstat).to.eql('132'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveMdfePosterior}}\"\n}"
+            },
+            "url": "{{baseUrl}}/mdfe/encerrar"
+          }
+        },
+        {
+          "name": "Status do servico (107)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cStat 107', () => pm.expect(pm.response.json().cstat).to.eql('107'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/mdfe/status"
+          }
+        }
+      ]
+    },
+    {
       "name": "NF-e",
       "item": [
         {
@@ -1375,6 +2124,406 @@
       ]
     },
     {
+      "name": "NF-e - Regime normal, eventos e status",
+      "item": [
+        {
+          "name": "Emitir NF-e regime normal com ICMS, IPI, PIS, COFINS e IBS/CBS (100)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"EMPRESA TREINO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA A\",\n      \"numero\": \"10\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\"\n    },\n    \"crt\": \"3\"\n  },\n  \"destinatario\": {\n    \"documento\": \"11444777000161\",\n    \"nome\": \"COMERCIO EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA B\",\n      \"numero\": \"20\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3550308\",\n      \"municipio\": \"SAO PAULO\",\n      \"uf\": \"SP\",\n      \"cep\": \"01000000\"\n    },\n    \"ie\": \"110042490114\"\n  },\n  \"naturezaOperacao\": \"VENDA DE MERCADORIA\",\n  \"serie\": 1,\n  \"finNFe\": \"1\",\n  \"itens\": [\n    {\n      \"codigo\": \"P100\",\n      \"descricao\": \"NOTEBOOK DE TREINAMENTO\",\n      \"ncm\": \"84714900\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"UN\",\n      \"quantidade\": 10,\n      \"valorUnitario\": 100,\n      \"impostos\": {\n        \"icms\": {\n          \"cst\": \"00\",\n          \"pICMS\": 18\n        },\n        \"ipi\": {\n          \"cst\": \"50\",\n          \"pIPI\": 10\n        },\n        \"pis\": {\n          \"cst\": \"01\",\n          \"pPIS\": 1.65\n        },\n        \"cofins\": {\n          \"cst\": \"01\",\n          \"pCOFINS\": 7.6\n        },\n        \"ibsCbs\": {\n          \"cst\": \"000\",\n          \"cClassTrib\": \"000001\"\n        }\n      }\n    }\n  ],\n  \"valorTotal\": 1100,\n  \"informacoesComplementares\": \"Documento emitido em ambiente de treinamento.\",\n  \"indFinal\": \"0\"\n}"
+            },
+            "url": "{{baseUrl}}/nfe/emitir"
+          }
+        },
+        {
+          "name": "Emitir NF-e com substituicao tributaria (100)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"EMPRESA TREINO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA A\",\n      \"numero\": \"10\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\"\n    },\n    \"crt\": \"3\"\n  },\n  \"destinatario\": {\n    \"documento\": \"11444777000161\",\n    \"nome\": \"COMERCIO EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA B\",\n      \"numero\": \"20\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3550308\",\n      \"municipio\": \"SAO PAULO\",\n      \"uf\": \"SP\",\n      \"cep\": \"01000000\"\n    },\n    \"ie\": \"110042490114\"\n  },\n  \"naturezaOperacao\": \"VENDA DE MERCADORIA\",\n  \"serie\": 1,\n  \"finNFe\": \"1\",\n  \"itens\": [\n    {\n      \"codigo\": \"P100\",\n      \"descricao\": \"NOTEBOOK DE TREINAMENTO\",\n      \"ncm\": \"84714900\",\n      \"cfop\": \"5401\",\n      \"unidade\": \"UN\",\n      \"quantidade\": 10,\n      \"valorUnitario\": 100,\n      \"impostos\": {\n        \"icms\": {\n          \"cst\": \"10\",\n          \"pICMS\": 18,\n          \"pMVAST\": 40,\n          \"pICMSST\": 18\n        },\n        \"ipi\": {\n          \"cst\": \"50\",\n          \"pIPI\": 10\n        },\n        \"pis\": {\n          \"cst\": \"01\",\n          \"pPIS\": 1.65\n        },\n        \"cofins\": {\n          \"cst\": \"01\",\n          \"pCOFINS\": 7.6\n        },\n        \"ibsCbs\": {\n          \"cst\": \"000\",\n          \"cClassTrib\": \"000001\"\n        }\n      },\n      \"cest\": \"2100100\"\n    }\n  ],\n  \"valorTotal\": 1197.2,\n  \"informacoesComplementares\": \"Documento emitido em ambiente de treinamento.\",\n  \"indFinal\": \"0\"\n}"
+            },
+            "url": "{{baseUrl}}/nfe/emitir"
+          }
+        },
+        {
+          "name": "Emitir NF-e interestadual com DIFAL (100)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"EMPRESA TREINO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA A\",\n      \"numero\": \"10\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\"\n    },\n    \"crt\": \"3\"\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"CLIENTE EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"RUA B\",\n      \"numero\": \"20\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3304557\",\n      \"municipio\": \"RIO DE JANEIRO\",\n      \"uf\": \"RJ\",\n      \"cep\": \"01000000\"\n    }\n  },\n  \"naturezaOperacao\": \"VENDA DE MERCADORIA\",\n  \"serie\": 1,\n  \"finNFe\": \"1\",\n  \"itens\": [\n    {\n      \"codigo\": \"P100\",\n      \"descricao\": \"NOTEBOOK DE TREINAMENTO\",\n      \"ncm\": \"84714900\",\n      \"cfop\": \"6108\",\n      \"unidade\": \"UN\",\n      \"quantidade\": 10,\n      \"valorUnitario\": 100,\n      \"impostos\": {\n        \"icms\": {\n          \"cst\": \"00\",\n          \"pICMS\": 12\n        },\n        \"icmsUfDest\": {\n          \"pICMSUFDest\": 20,\n          \"pFCPUFDest\": 2\n        },\n        \"pis\": {\n          \"cst\": \"01\",\n          \"pPIS\": 1.65\n        },\n        \"cofins\": {\n          \"cst\": \"01\",\n          \"pCOFINS\": 7.6\n        },\n        \"ibsCbs\": {\n          \"cst\": \"000\",\n          \"cClassTrib\": \"000001\"\n        }\n      }\n    }\n  ],\n  \"valorTotal\": 1000,\n  \"informacoesComplementares\": \"Documento emitido em ambiente de treinamento.\",\n  \"indFinal\": \"1\"\n}"
+            },
+            "url": "{{baseUrl}}/nfe/emitir"
+          }
+        },
+        {
+          "name": "Preparar - emitir NF-e para os eventos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.chaveAcesso) pm.collectionVariables.set('chaveNfeEventos', j.chaveAcesso);",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"EMPRESA TREINO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA A\",\n      \"numero\": \"10\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\"\n    }\n  },\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"CLIENTE EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"RUA B\",\n      \"numero\": \"20\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3550308\",\n      \"municipio\": \"SAO PAULO\",\n      \"uf\": \"SP\",\n      \"cep\": \"01000000\"\n    }\n  },\n  \"naturezaOperacao\": \"VENDA DE MERCADORIA\",\n  \"serie\": 1,\n  \"finNFe\": \"1\",\n  \"itens\": [\n    {\n      \"codigo\": \"P1\",\n      \"descricao\": \"PRODUTO DE TREINAMENTO A\",\n      \"ncm\": \"84714900\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"UN\",\n      \"quantidade\": 2,\n      \"valorUnitario\": 500.25,\n      \"valorTotal\": 1000.5\n    },\n    {\n      \"codigo\": \"P2\",\n      \"descricao\": \"PRODUTO DE TREINAMENTO B\",\n      \"ncm\": \"84714900\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"UN\",\n      \"quantidade\": 1,\n      \"valorUnitario\": 500,\n      \"valorTotal\": 500\n    }\n  ],\n  \"valorTotal\": 1500.5,\n  \"informacoesComplementares\": \"Documento emitido em ambiente de treinamento.\"\n}"
+            },
+            "url": "{{baseUrl}}/nfe/emitir"
+          }
+        },
+        {
+          "name": "Carta de correcao (135)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveNfeEventos}}\",\n  \"correcao\": \"Onde se le RUA B, 20, leia-se RUA B, 200\"\n}"
+            },
+            "url": "{{baseUrl}}/nfe/carta-correcao"
+          }
+        },
+        {
+          "name": "Comprovante de entrega (135)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.protocolo) pm.collectionVariables.set('protocoloEntregaNfe', j.protocolo);",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveNfeEventos}}\",\n  \"recebedor\": {\n    \"nome\": \"MARIA EXEMPLO\",\n    \"documento\": \"123456789\"\n  },\n  \"imagemBase64\": \"aW1hZ2VtIGRvIGNvbXByb3ZhbnRl\",\n  \"latitude\": -23.55052,\n  \"longitude\": -46.633308\n}"
+            },
+            "url": "{{baseUrl}}/nfe/comprovante-entrega"
+          }
+        },
+        {
+          "name": "Cancelar o comprovante de entrega (135)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveNfeEventos}}\",\n  \"protocoloEvento\": \"{{protocoloEntregaNfe}}\"\n}"
+            },
+            "url": "{{baseUrl}}/nfe/comprovante-entrega/cancelar"
+          }
+        },
+        {
+          "name": "Listar os eventos da NF-e",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/documentos/{{chaveNfeEventos}}/eventos"
+          }
+        },
+        {
+          "name": "Status do servico (107)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cStat 107', () => pm.expect(pm.response.json().cstat).to.eql('107'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/nfe/status?uf=SP"
+          }
+        },
+        {
+          "name": "Status - servico paralisado (_simular = 108)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cStat 108', () => pm.expect(pm.response.json().cstat).to.eql('108'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/nfe/status?_simular=108"
+          }
+        }
+      ]
+    },
+    {
+      "name": "NFC-e",
+      "item": [
+        {
+          "name": "Emitir NFC-e em dinheiro com troco (100)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.chaveAcesso) pm.collectionVariables.set('chaveNfce', j.chaveAcesso);",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"EMPRESA TREINO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA A\",\n      \"numero\": \"10\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\"\n    }\n  },\n  \"itens\": [\n    {\n      \"codigo\": \"A1\",\n      \"descricao\": \"CAFE TORRADO 500G\",\n      \"ncm\": \"09012100\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"UN\",\n      \"quantidade\": 2,\n      \"valorUnitario\": 18.9\n    },\n    {\n      \"codigo\": \"B2\",\n      \"descricao\": \"PAO FRANCES\",\n      \"ncm\": \"19059090\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"KG\",\n      \"quantidade\": 0.35,\n      \"valorUnitario\": 20\n    }\n  ],\n  \"valorTotal\": 44.8,\n  \"pagamentos\": [\n    {\n      \"meio\": \"01\",\n      \"valor\": 50\n    }\n  ],\n  \"troco\": 5.2\n}"
+            },
+            "url": "{{baseUrl}}/nfce/emitir"
+          }
+        },
+        {
+          "name": "Emitir NFC-e com cartao e PIX (100)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"EMPRESA TREINO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA A\",\n      \"numero\": \"10\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\"\n    }\n  },\n  \"itens\": [\n    {\n      \"codigo\": \"A1\",\n      \"descricao\": \"CAFE TORRADO 500G\",\n      \"ncm\": \"09012100\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"UN\",\n      \"quantidade\": 2,\n      \"valorUnitario\": 18.9\n    },\n    {\n      \"codigo\": \"B2\",\n      \"descricao\": \"PAO FRANCES\",\n      \"ncm\": \"19059090\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"KG\",\n      \"quantidade\": 0.35,\n      \"valorUnitario\": 20\n    }\n  ],\n  \"valorTotal\": 44.8,\n  \"pagamentos\": [\n    {\n      \"meio\": \"03\",\n      \"valor\": 24.8,\n      \"cartao\": {\n        \"integracao\": \"1\",\n        \"cnpj\": \"11444777000161\",\n        \"bandeira\": \"01\",\n        \"autorizacao\": \"A1B2C3\"\n      }\n    },\n    {\n      \"meio\": \"17\",\n      \"valor\": 20,\n      \"cartao\": {\n        \"integracao\": \"2\"\n      }\n    }\n  ],\n  \"destinatario\": {\n    \"documento\": \"{{cpf}}\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/nfce/emitir"
+          }
+        },
+        {
+          "name": "Emitir NFC-e (REJEICAO - pago a menos 865)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 865', () => pm.expect(j.cstat).to.eql('865'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"EMPRESA TREINO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA A\",\n      \"numero\": \"10\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\"\n    }\n  },\n  \"itens\": [\n    {\n      \"codigo\": \"A1\",\n      \"descricao\": \"CAFE TORRADO 500G\",\n      \"ncm\": \"09012100\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"UN\",\n      \"quantidade\": 2,\n      \"valorUnitario\": 18.9\n    },\n    {\n      \"codigo\": \"B2\",\n      \"descricao\": \"PAO FRANCES\",\n      \"ncm\": \"19059090\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"KG\",\n      \"quantidade\": 0.35,\n      \"valorUnitario\": 20\n    }\n  ],\n  \"valorTotal\": 44.8,\n  \"pagamentos\": [\n    {\n      \"meio\": \"01\",\n      \"valor\": 10\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/nfce/emitir"
+          }
+        },
+        {
+          "name": "Baixar PDF (DANFE NFC-e)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/documentos/{{chaveNfce}}/pdf?download=1"
+          }
+        },
+        {
+          "name": "Cancelar NFC-e (prazo 30 minutos)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 101', () => pm.expect(j.cstat).to.eql('101'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveNfce}}\",\n  \"justificativa\": \"Cliente desistiu da compra\"\n}"
+            },
+            "url": "{{baseUrl}}/nfce/cancelar"
+          }
+        },
+        {
+          "name": "Status do servico (107)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cStat 107', () => pm.expect(pm.response.json().cstat).to.eql('107'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/nfce/status?uf=SP"
+          }
+        }
+      ]
+    },
+    {
       "name": "NFS-e (Nacional)",
       "item": [
         {
@@ -1466,6 +2615,106 @@
       ]
     },
     {
+      "name": "NFS-e - IBS/CBS e substituicao",
+      "item": [
+        {
+          "name": "Emitir NFS-e com IBS/CBS automatico, fora do Simples (A000)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat A000', () => pm.expect(j.cstat).to.eql('A000'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prestador\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"PRESTADOR DE SERVICOS TREINO LTDA\",\n    \"inscricaoMunicipal\": \"123456\",\n    \"fone\": \"4730000000\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"145\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"4208203\",\n      \"uf\": \"SC\",\n      \"cep\": \"88301100\"\n    },\n    \"opSimpNac\": \"1\"\n  },\n  \"tomador\": {\n    \"documento\": \"11444777000161\",\n    \"nome\": \"TOMADOR EXEMPLO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"cep\": \"07042250\",\n      \"uf\": \"SP\"\n    }\n  },\n  \"municipio\": \"Itajai\",\n  \"codMunicipio\": \"4208203\",\n  \"serieDps\": \"1001\",\n  \"servico\": {\n    \"codTribNacional\": \"010101\",\n    \"descricao\": \"DESENVOLVIMENTO DE SISTEMA PARA TREINAMENTO\"\n  },\n  \"valores\": {\n    \"valorServico\": 1000,\n    \"aliquota\": 5\n  }\n}"
+            },
+            "url": "{{baseUrl}}/nfse/emitir"
+          }
+        },
+        {
+          "name": "Preparar - emitir NFS-e para substituir",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.chaveAcesso) pm.collectionVariables.set('chaveNfseOriginal', j.chaveAcesso);",
+                  "pm.test('cStat A000', () => pm.expect(j.cstat).to.eql('A000'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prestador\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"PRESTADOR DE SERVICOS TREINO LTDA\",\n    \"inscricaoMunicipal\": \"123456\",\n    \"optanteSimples\": true,\n    \"fone\": \"4730000000\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"145\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"4208203\",\n      \"uf\": \"SC\",\n      \"cep\": \"88301100\"\n    }\n  },\n  \"tomador\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"TOMADOR EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"municipio\": \"Itajai\",\n  \"codMunicipio\": \"4208203\",\n  \"serieDps\": \"1001\",\n  \"servico\": {\n    \"codTribNacional\": \"160201\",\n    \"descricaoTributacao\": \"Outros servicos de transporte de natureza municipal\",\n    \"descricao\": \"TRANSPORTE RODOVIARIO DE CARGA - Frete 4.853,65 - GUARULHOS/SP para VARZEA GRANDE/MT\"\n  },\n  \"valores\": {\n    \"valorServico\": 4853.65,\n    \"aliquota\": 2,\n    \"issRetido\": false\n  }\n}"
+            },
+            "url": "{{baseUrl}}/nfse/emitir"
+          }
+        },
+        {
+          "name": "Substituir NFS-e (A000)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat A000', () => pm.expect(j.cstat).to.eql('A000'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prestador\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"PRESTADOR DE SERVICOS TREINO LTDA\",\n    \"inscricaoMunicipal\": \"123456\",\n    \"optanteSimples\": true,\n    \"fone\": \"4730000000\",\n    \"endereco\": {\n      \"logradouro\": \"RUA EXEMPLO\",\n      \"numero\": \"145\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"4208203\",\n      \"uf\": \"SC\",\n      \"cep\": \"88301100\"\n    }\n  },\n  \"tomador\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"TOMADOR EXEMPLO\",\n    \"endereco\": {\n      \"logradouro\": \"RUA MODELO\",\n      \"numero\": \"113\",\n      \"bairro\": \"BAIRRO MODELO\",\n      \"codMunicipio\": \"3518800\",\n      \"cep\": \"07042250\"\n    }\n  },\n  \"municipio\": \"Itajai\",\n  \"codMunicipio\": \"4208203\",\n  \"serieDps\": \"1001\",\n  \"servico\": {\n    \"codTribNacional\": \"160201\",\n    \"descricaoTributacao\": \"Outros servicos de transporte de natureza municipal\",\n    \"descricao\": \"TRANSPORTE RODOVIARIO DE CARGA - DESCRICAO CORRIGIDA\"\n  },\n  \"valores\": {\n    \"valorServico\": 4853.65,\n    \"aliquota\": 2,\n    \"issRetido\": false\n  },\n  \"substituicao\": {\n    \"chaveSubstituida\": \"{{chaveNfseOriginal}}\",\n    \"codigoMotivo\": \"99\",\n    \"motivo\": \"Correcao da descricao do servico\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/nfse/substituir"
+          }
+        },
+        {
+          "name": "Baixar o PDF da original (SUBSTITUIDA)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/documentos/{{chaveNfseOriginal}}/pdf?download=1"
+          }
+        }
+      ]
+    },
+    {
       "name": "CIOT (ANTT)",
       "item": [
         {
@@ -1552,6 +2801,129 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/documentos/{{ciot}}/visualizar"
+          }
+        }
+      ]
+    },
+    {
+      "name": "CIOT - Encerramento e retificacao",
+      "item": [
+        {
+          "name": "Preparar - emitir CIOT que comeca hoje",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.chaveAcesso) pm.collectionVariables.set('ciotEncerrar', j.chaveAcesso);",
+                  "pm.test('cStat CIOT-000', () => pm.expect(j.cstat).to.eql('CIOT-000'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contratante\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"EMBARCADOR CONTRATANTE LTDA\"\n  },\n  \"contratado\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"JOSE MOTORISTA AUTONOMO\"\n  },\n  \"veiculo\": {\n    \"placa\": \"ABC1D23\"\n  },\n  \"carga\": {\n    \"origem\": \"GUARULHOS/SP\",\n    \"destino\": \"VARZEA GRANDE/MT\",\n    \"pesoKg\": 15855\n  },\n  \"frete\": {\n    \"valor\": 11400,\n    \"formaPagamento\": \"PIX\",\n    \"pisoMinimo\": 5000\n  },\n  \"inicioViagem\": \"{{hoje}}\",\n  \"fimViagem\": \"{{fimViagem}}\",\n  \"distanciaKm\": 1345\n}"
+            },
+            "url": "{{baseUrl}}/ciot/emitir"
+          }
+        },
+        {
+          "name": "Encerrar CIOT (CIOT-002)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat CIOT-002', () => pm.expect(j.cstat).to.eql('CIOT-002'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ciot\": \"{{ciotEncerrar}}\",\n  \"pesoKg\": 15855\n}"
+            },
+            "url": "{{baseUrl}}/ciot/encerrar"
+          }
+        },
+        {
+          "name": "Preparar - emitir CIOT de carga fracionada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.chaveAcesso) pm.collectionVariables.set('ciotFracionado', j.chaveAcesso);",
+                  "pm.test('cStat CIOT-000', () => pm.expect(j.cstat).to.eql('CIOT-000'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contratante\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"EMBARCADOR CONTRATANTE LTDA\"\n  },\n  \"contratado\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"JOSE MOTORISTA AUTONOMO\"\n  },\n  \"veiculo\": {\n    \"placa\": \"ABC1D23\"\n  },\n  \"carga\": {\n    \"origem\": \"GUARULHOS/SP\",\n    \"destino\": \"VARZEA GRANDE/MT\",\n    \"pesoKg\": 15855\n  },\n  \"frete\": {\n    \"valor\": 11400,\n    \"formaPagamento\": \"PIX\",\n    \"pisoMinimo\": 5000\n  },\n  \"inicioViagem\": \"{{inicioViagem}}\",\n  \"fimViagem\": \"{{fimViagem}}\",\n  \"distanciaKm\": 1345,\n  \"tipoOperacao\": 2\n}"
+            },
+            "url": "{{baseUrl}}/ciot/emitir"
+          }
+        },
+        {
+          "name": "Retificar CIOT (CIOT-003)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat CIOT-003', () => pm.expect(j.cstat).to.eql('CIOT-003'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ciot\": \"{{ciotFracionado}}\",\n  \"valorFrete\": 11900.5,\n  \"pesoKg\": 16200\n}"
+            },
+            "url": "{{baseUrl}}/ciot/retificar"
           }
         }
       ]

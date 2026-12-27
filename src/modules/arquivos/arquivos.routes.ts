@@ -38,7 +38,7 @@ export const rotasArquivos: FastifyPluginAsyncZod = async (app) => {
         description: `
 Devolve o **arquivo** do documento, no layout oficial, com \`Content-Disposition: attachment\`:
 
-- NF-e -> \`nfeProc\` · CT-e -> \`cteProc\` · MDF-e -> \`mdfeProc\` · NFS-e -> \`NFSe\` + \`DPS\`
+- NF-e e NFC-e -> \`nfeProc\` · CT-e -> \`cteProc\` (Simplificado: \`cteSimpProc\`) · CT-e OS -> \`cteOSProc\` · MDF-e -> \`mdfeProc\` · NFS-e -> \`NFSe\` + \`DPS\`
 - **CIOT e Vale-Pedagio** guardam o **JSON de integracao da ANTT** (o arquivo sai como \`.json\`)
 
 No Swagger UI, use o botao **Download file** que aparece na resposta.
@@ -72,7 +72,7 @@ No Swagger UI, use o botao **Download file** que aparece na resposta.
         summary: 'Abrir ou baixar o PDF (representacao grafica)',
         description: `
 Devolve o **PDF** da representacao grafica do documento:
-**DANFE** (NF-e), **DACTE** (CT-e), **DAMDFE** (MDF-e), **DANFSe** (NFS-e) ou o
+**DANFE** (NF-e), **DANFE NFC-e** (NFC-e), **DACTE** (CT-e), **DACTE OS** (CT-e OS), **DAMDFE** (MDF-e), **DANFSe** (NFS-e) ou o
 **comprovante** (CIOT / Vale-Pedagio) — com codigo de barras, QR Code e marca d agua de treinamento.
 
 Por padrao abre no navegador (\`inline\`). Use \`?download=1\` para forcar o download.

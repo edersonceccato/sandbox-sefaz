@@ -99,12 +99,24 @@ emitente, e alguns códigos do catálogo tinham **significado errado**.
 - **`_simular`** só aceita código de sucesso da própria operação; código de outra dá 400.
 - **Código de barras** é CODE-128C real, lido por leitor. O DANFE não tem QR Code (rejeição 393).
 - **Exemplos**: nunca usar dados reais (nome, placa, CNPJ, chave) em exemplos, Postman ou README.
-- **Testes** (com a API no ar): `BASE_URL=... npx tsx scripts/testar-<nfe|nfse|erros-cte|mdfe|ciot-vpo>.ts`.
+- **Testes** (com a API no ar): `BASE_URL=... npx tsx scripts/testar-<nfe|nfce|nfse|erros-cte|cteos|mdfe|ciot-vpo>.ts`.
+
+## Eventos e documentos novos (atualização 2026-12-27)
+
+- **Motor de eventos**: `processarEvento()` (`shared/motor/evento.ts`) grava em `documentos_eventos`.
+  Evento novo = catálogo + `validar` + XML; usa a mesma fila `cancelar|<chave>` do cancelamento.
+- **Impostos da NF-e/NFC-e**: `nfe.impostos.ts` calcula o que falta e confere o que vem. CRT 3 exige
+  `itens[].impostos` com `ibsCbs` (1115). Alíquotas e datas do IBS/CBS ficam só em `VIGENCIAS_IBSCBS`.
+- **NFC-e** (`modules/nfce`) reaproveita o fluxo da NF-e por `PerfilNota`; **CT-e OS** em `modules/cteos`;
+  CT-e Simplificado em `/cte/simplificado/emitir`.
+- **Desacordo x substituto (739)**: desligado por `SUBSTITUTO_EXIGE_DESACORDO` em `cte.service.ts`.
+- **CIOT** vencido encerra sozinho na consulta (`encerrarCiotVencido`).
+- **PDF**: `carimbo.ts` põe CANCELADA/SUBSTITUIDA depois do evento.
 
 ## Modelo de dados
 
 Um único modelo genérico `Documento` guarda todos os tipos (campo `tipo`:
-`NFE|CTE|MDFE|NFSE|CIOT|VALEPEDAGIO`). Estados: `AUTORIZADO`, `CANCELADO`,
+`NFE|NFCE|CTE|CTEOS|MDFE|NFSE|CIOT|VALEPEDAGIO`). Estados: `AUTORIZADO`, `CANCELADO`,
 `ENCERRADO`, `REJEITADO`. `DocumentoVinculado` liga o MDF-e aos CT-e/NF-e
 transportados (é o que sustenta a regra de bloqueio 528).
 
@@ -116,7 +128,7 @@ transportados (é o que sustenta a regra de bloqueio 528).
   `{ sucesso:false, cstat, mensagem }` (imita o webservice). Erro estrutural = 400.
 - **`_simular`**: campo opcional que força qualquer código do catálogo daquele
   documento (sucesso ou rejeição). Código inexistente → 400.
-- **Prazos**: NF-e 24h · CT-e 7 dias · MDF-e 24h · NFS-e 30 dias (configuráveis).
+- **Prazos**: NF-e 24h · NFC-e 30 min · CT-e 7 dias · MDF-e 24h · NFS-e 30 dias (configuráveis).
 - **CT-e ↔ MDF-e (crítico)**: o CT-e **não pode ser cancelado** enquanto houver
   MDF-e **AUTORIZADO** que o transporta → rejeita com **528**. Só libera depois do
   **encerramento** do MDF-e (evento **132** → status `ENCERRADO`).
@@ -154,12 +166,11 @@ cada catálogo). Para testar rápido: `npm run dev` e importar a coleção em
 
 ## Pendências / possíveis próximos passos
 
-- **IBS/CBS** na NF-e e na NFS-e (o CT-e já calcula) e **regime normal** (CRT 3) na NF-e.
-- Eventos: CC-e, entrega e desacordo do CT-e; condutor, DF-e e pagamento do MDF-e;
-  substituição da NFS-e; manifestação do destinatário; encerramento/retificação do CIOT.
-- Status do serviço, consulta situação e MDF-e não encerrados no formato da SEFAZ.
-- PDF com a marca "CANCELADA" depois do cancelamento.
-- Documentos: CT-e Simplificado, CT-e OS, NFC-e.
+- NF-e: ICMS desonerado/monofásico, CRT 4 (MEI), IBS/CBS fora dos CST 000/200/410.
+- EPEC e contingência off-line da NFC-e; eventos de pagamento do MDF-e; TAC-Agregado no CIOT;
+  manifestação do destinatário; BP-e e GTV-e.
+- IBS/CBS de 2028 em diante (`VIGENCIAS_IBSCBS` em `nfe.impostos.ts` repete 2027) e revisar os
+  adiamentos de 2027 em cada documento (NF-e, CT-e e NFS-e têm datas diferentes).
 - Autenticação e isolamento por usuário, se for hospedado para várias pessoas
   (`GET /documentos` lista tudo). Declarar o `securityScheme` no `registrarDocumentacao`.
 - Atualizar `zod` para a versão 4 (alerta do `npm audit`; é mudança incompatível).
