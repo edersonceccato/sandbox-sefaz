@@ -529,7 +529,7 @@ apenas emitido/autorizado).
 
 ## Coleção Postman
 
-Importe `postman/sandbox-sefaz.postman_collection.json` (15 pastas, 126 requests). Vem com:
+Importe `postman/sandbox-sefaz.postman_collection.json` (15 pastas, 137 requests). Vem com:
 - Todas as rotas (emissão, cancelamento, download de XML/PDF e preview), agrupadas
   por documento, **com os corpos já preenchidos** com todos os campos que a
   SEFAZ/ANTT pedem (CNPJ/CPF válidos por módulo 11).

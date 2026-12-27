@@ -228,3 +228,13 @@ encerramento do CIOT, substituição da NFS-e; status do serviço, MDF-e não en
 Os 7 scripts de teste rodaram duas vezes cada, com saída 0 e nenhum erro 500:
 NF-e 284 verificações · NFC-e 82 · NFS-e 179 · CIOT/VPO 124 · CT-e, CT-e OS e MDF-e todos os cenários.
 Coleção Postman (126 requisições) executada inteira em banco vazio. Nada foi comparado com a SEFAZ real.
+
+## 2026-12-27 — Substituições, piso mínimo, inutilização e manifestação
+
+Entraram: CT-e substituto com desacordo obrigatório (739) e troca de tomador (740, 741, 742); piso mínimo
+de frete calculado pela Portaria SUROC 22/2026; NFC-e em contingência off-line e cancelamento por
+substituição (110112); inutilização de numeração da NF-e e da NFC-e; manifestação do destinatário.
+
+Os 7 scripts de teste rodaram duas vezes cada, em banco vazio e em banco já usado, com saída 0 e nenhum erro 500:
+NF-e 331 verificações · NFC-e 126 · NFS-e 179 · CIOT/VPO 139 · CT-e, CT-e OS e MDF-e todos os cenários.
+Coleção Postman (137 requisições) executada inteira em banco vazio. Nada foi comparado com a SEFAZ ou a ANTT reais.
