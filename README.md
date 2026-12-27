@@ -538,3 +538,9 @@ ecosystem.config.js # PM2
 Este sistema é um **simulador de treinamento**. Ele **não** substitui nenhum emissor oficial, **não** transmite
 nada para SEFAZ/ANTT/prefeituras e **não** produz documentos com validade
 fiscal ou legal.
+
+---
+
+## Licença
+
+[MIT](LICENSE) © 2026 Ederson Arruda Ceccato
