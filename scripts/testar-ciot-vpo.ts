@@ -64,11 +64,33 @@ async function testarCiot() {
   await eCiot('contratado CNPJ', ciot((p) => (p.contratado.documento = '11444777000161')), 'CIOT-000')
   await eCiot('acentos e simbolos', ciot((p) => (p.contratante.nome = `AÇÚCAR & <FILHOS> "D'ÁVILA" LTDA`)), 'CIOT-000')
   await eCiot('placa antiga com hifen', ciot((p) => (p.veiculo.placa = 'abc-1234')), 'CIOT-000')
-  await eCiot('frete igual ao piso, com centavos', ciot((p) => { p.frete.valor = 5000.55; p.frete.pisoMinimo = 5000.55 }), 'CIOT-000')
+  await eCiot('frete igual ao piso, com centavos', ciot((p) => { delete p.distanciaKm; p.frete.valor = 5000.55; p.frete.pisoMinimo = 5000.55 }), 'CIOT-000')
+
+  // Piso calculado pela tabela da ANTT (Portaria SUROC 22/2026): 1345 km x 7,5347 + 671,93 = 10.806,10
+  const comPiso = await eCiot('frete igual ao piso calculado', ciot((p) => (p.frete.valor = 10806.1)), 'CIOT-000')
+  conferir('CIOT piso calculado na resposta e tipo de carga no JSON', comPiso.dados.pisoMinimo === 10806.1 && JSON.parse(comPiso.xml).Objeto.CIOT.DadosAntt.TipoCarga === 5, JSON.stringify(comPiso.dados))
+  await eCiot('frete 1 centavo abaixo do piso calculado', ciot((p) => (p.frete.valor = 10806.09)), 'CIOT-102')
+  await eCiot('piso informado menor nao vale mais que a tabela', ciot((p) => { p.frete.valor = 9000; p.frete.pisoMinimo = 100 }), 'CIOT-102')
+  await eCiot('alto desempenho tem piso menor', ciot((p) => { p.frete.valor = 9000; p.altoDesempenho = true }), 'CIOT-000')
+  await eCiot('retorno vazio aumenta o piso', ciot((p) => (p.retornoVazioKm = 1345)), 'CIOT-102')
+  await eCiot('tipo de carga inexistente', ciot((p) => (p.carga.tipoCarga = 13)), '400')
+  const piso = async (consulta: string) => (await fetch(`${BASE}/ciot/piso-minimo?${consulta}`)).json() as Promise<Payload>
+  const conferirPiso = async (nome: string, consulta: string, valor: number, tabela: string, eixos: number) => {
+    const r = await piso(consulta)
+    conferir(`CIOT piso ${nome}`, r.pisoMinimo === valor && r.tabela === tabela && r.eixosConsiderados === eixos, JSON.stringify(r))
+  }
+  await conferirPiso('tabela A', 'distanciaKm=100&eixos=6&tipoCarga=5', 1425.4, 'A', 6)
+  await conferirPiso('tabela B, so a tracao', 'distanciaKm=100&eixos=6&tipoCarga=5&apenasTracao=true', 1287.62, 'B', 6)
+  await conferirPiso('tabela C, alto desempenho', 'distanciaKm=100&eixos=6&tipoCarga=5&altoDesempenho=true', 880.41, 'C', 6)
+  await conferirPiso('tabela D', 'distanciaKm=100&eixos=6&tipoCarga=5&altoDesempenho=true&apenasTracao=true', 806.68, 'D', 6)
+  await conferirPiso('8 eixos usa a coluna de 7', 'distanciaKm=100&eixos=8&tipoCarga=5', 1658.93, 'A', 7)
+  await conferirPiso('conteiner com 2 eixos usa a de 3', 'distanciaKm=100&eixos=2&tipoCarga=4', 1067.57, 'A', 3)
+  await conferirPiso('retorno vazio a 92%', 'distanciaKm=100&eixos=6&tipoCarga=5&retornoVazioKm=100', 2118.59, 'A', 6)
+  conferir('CIOT piso sem distancia -> 400', Array.isArray((await piso('eixos=6&tipoCarga=5')).errors))
 
   await eCiot('CNPJ do contratante invalido', ciot((p) => (p.contratante.documento = '11222333000182')), 'CIOT-100')
   await eCiot('CPF do contratado invalido', ciot((p) => (p.contratado.documento = '52998224726')), 'CIOT-101')
-  await eCiot('frete 1 centavo abaixo do piso', ciot((p) => { p.frete.valor = 4999.99; p.frete.pisoMinimo = 5000 }), 'CIOT-102')
+  await eCiot('frete 1 centavo abaixo do piso', ciot((p) => { delete p.distanciaKm; p.frete.valor = 4999.99; p.frete.pisoMinimo = 5000 }), 'CIOT-102')
   await eCiot('fracionada abaixo do piso (piso so vale na lotacao)', ciot((p) => { p.tipoOperacao = 2; p.frete.valor = 100 }), 'CIOT-000')
   await eCiot('tipo de operacao nao simulado', ciot((p) => (p.tipoOperacao = 3)), '400')
   await eCiot('placa vazia', ciot((p) => (p.veiculo.placa = ' ')), 'CIOT-103')

@@ -2838,6 +2838,42 @@
       "name": "CIOT - Encerramento e retificacao",
       "item": [
         {
+          "name": "Calcular o piso minimo de frete",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/ciot/piso-minimo?distanciaKm=1345&eixos=6&tipoCarga=5"
+          }
+        },
+        {
+          "name": "Emitir CIOT (REJEICAO - abaixo do piso calculado CIOT-102)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat CIOT-102', () => pm.expect(j.cstat).to.eql('CIOT-102'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contratante\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"EMBARCADOR CONTRATANTE LTDA\"\n  },\n  \"contratado\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"JOSE MOTORISTA AUTONOMO\"\n  },\n  \"veiculo\": {\n    \"placa\": \"ABC1D23\",\n    \"eixos\": 6\n  },\n  \"carga\": {\n    \"origem\": \"GUARULHOS/SP\",\n    \"destino\": \"VARZEA GRANDE/MT\",\n    \"pesoKg\": 15855,\n    \"tipoCarga\": 5\n  },\n  \"frete\": {\n    \"valor\": 5000,\n    \"formaPagamento\": \"PIX\"\n  },\n  \"inicioViagem\": \"{{inicioViagem}}\",\n  \"fimViagem\": \"{{fimViagem}}\",\n  \"distanciaKm\": 1345\n}"
+            },
+            "url": "{{baseUrl}}/ciot/emitir"
+          }
+        },
+        {
           "name": "Preparar - emitir CIOT que comeca hoje",
           "event": [
             {
@@ -2862,7 +2898,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"contratante\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"EMBARCADOR CONTRATANTE LTDA\"\n  },\n  \"contratado\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"JOSE MOTORISTA AUTONOMO\"\n  },\n  \"veiculo\": {\n    \"placa\": \"ABC1D23\"\n  },\n  \"carga\": {\n    \"origem\": \"GUARULHOS/SP\",\n    \"destino\": \"VARZEA GRANDE/MT\",\n    \"pesoKg\": 15855\n  },\n  \"frete\": {\n    \"valor\": 11400,\n    \"formaPagamento\": \"PIX\",\n    \"pisoMinimo\": 5000\n  },\n  \"inicioViagem\": \"{{hoje}}\",\n  \"fimViagem\": \"{{fimViagem}}\",\n  \"distanciaKm\": 1345\n}"
+              "raw": "{\n  \"contratante\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"EMBARCADOR CONTRATANTE LTDA\"\n  },\n  \"contratado\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"JOSE MOTORISTA AUTONOMO\"\n  },\n  \"veiculo\": {\n    \"placa\": \"ABC1D23\",\n    \"eixos\": 6\n  },\n  \"carga\": {\n    \"origem\": \"GUARULHOS/SP\",\n    \"destino\": \"VARZEA GRANDE/MT\",\n    \"pesoKg\": 15855,\n    \"tipoCarga\": 5\n  },\n  \"frete\": {\n    \"valor\": 11400,\n    \"formaPagamento\": \"PIX\"\n  },\n  \"inicioViagem\": \"{{hoje}}\",\n  \"fimViagem\": \"{{fimViagem}}\",\n  \"distanciaKm\": 1345\n}"
             },
             "url": "{{baseUrl}}/ciot/emitir"
           }
@@ -2921,7 +2957,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"contratante\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"EMBARCADOR CONTRATANTE LTDA\"\n  },\n  \"contratado\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"JOSE MOTORISTA AUTONOMO\"\n  },\n  \"veiculo\": {\n    \"placa\": \"ABC1D23\"\n  },\n  \"carga\": {\n    \"origem\": \"GUARULHOS/SP\",\n    \"destino\": \"VARZEA GRANDE/MT\",\n    \"pesoKg\": 15855\n  },\n  \"frete\": {\n    \"valor\": 11400,\n    \"formaPagamento\": \"PIX\",\n    \"pisoMinimo\": 5000\n  },\n  \"inicioViagem\": \"{{inicioViagem}}\",\n  \"fimViagem\": \"{{fimViagem}}\",\n  \"distanciaKm\": 1345,\n  \"tipoOperacao\": 2\n}"
+              "raw": "{\n  \"contratante\": {\n    \"documento\": \"{{cnpj}}\",\n    \"nome\": \"EMBARCADOR CONTRATANTE LTDA\"\n  },\n  \"contratado\": {\n    \"documento\": \"{{cpf}}\",\n    \"nome\": \"JOSE MOTORISTA AUTONOMO\"\n  },\n  \"veiculo\": {\n    \"placa\": \"ABC1D23\",\n    \"eixos\": 6\n  },\n  \"carga\": {\n    \"origem\": \"GUARULHOS/SP\",\n    \"destino\": \"VARZEA GRANDE/MT\",\n    \"pesoKg\": 15855,\n    \"tipoCarga\": 5\n  },\n  \"frete\": {\n    \"valor\": 11400,\n    \"formaPagamento\": \"PIX\"\n  },\n  \"inicioViagem\": \"{{inicioViagem}}\",\n  \"fimViagem\": \"{{fimViagem}}\",\n  \"distanciaKm\": 1345,\n  \"tipoOperacao\": 2\n}"
             },
             "url": "{{baseUrl}}/ciot/emitir"
           }

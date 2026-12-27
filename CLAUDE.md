@@ -110,6 +110,7 @@ emitente, e alguns códigos do catálogo tinham **significado errado**.
 - **NFC-e** (`modules/nfce`) reaproveita o fluxo da NF-e por `PerfilNota`; **CT-e OS** em `modules/cteos`;
   CT-e Simplificado em `/cte/simplificado/emitir`.
 - **CT-e substituto**: exige desacordo no original (**739**); `alteraTomador` troca o tomador (**740/741/742**).
+- **Piso mínimo**: `ciot.piso.ts` calcula pela tabela da ANTT; `src/catalogos/piso-minimo.ts` é gerado, trocar a cada portaria.
 - **CIOT** vencido encerra sozinho na consulta (`encerrarCiotVencido`).
 - **PDF**: `carimbo.ts` põe CANCELADA/SUBSTITUIDA depois do evento.
 

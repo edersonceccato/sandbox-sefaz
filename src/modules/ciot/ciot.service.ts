@@ -21,6 +21,7 @@ import { adicionarDias, passouDaAntecedencia } from '../../shared/utils/datas'
 import { dataHoraSefaz, dataIso } from '../../shared/xml/base-xml'
 import { montarRetornoCiot, montarRetornoEventoCiot } from '../../shared/xml/ciot-vpo'
 import { gerarComprovanteCiot } from '../../shared/pdf/comprovantes-antt.pdf'
+import { calcularPisoMinimo } from './ciot.piso'
 import { DadosEmitirCiot, DadosCancelarCiot, DadosEncerrarCiot, DadosRetificarCiot } from './ciot.schemas'
 
 // Placa antiga (AAA9999) ou Mercosul (AAA9A99) - regra B4 do DCS.
@@ -36,6 +37,14 @@ function pagamentoVedadoAoTac(dados: DadosEmitirCiot): boolean {
 // Regra B18 do DCS (campo opcional no sandbox).
 function pesoInvalido(peso?: number): boolean {
   return peso !== undefined && (peso <= 0 || peso >= 9_999_999.99)
+}
+
+// Piso da operacao: calculado pela tabela da ANTT ou, faltando dados, o que o cliente informou.
+function pisoMinimoDe(d: DadosEmitirCiot): number | undefined {
+  if (d.tipoOperacao !== 1) return undefined
+  const { distanciaKm, altoDesempenho = false, apenasTracao = false, retornoVazioKm } = d
+  if (!distanciaKm || !d.veiculo.eixos || !d.carga.tipoCarga) return d.frete.pisoMinimo
+  return calcularPisoMinimo({ distanciaKm, eixos: d.veiculo.eixos, tipoCarga: d.carga.tipoCarga, altoDesempenho, apenasTracao, retornoVazioKm }).pisoMinimo
 }
 
 function validarCiot(dados: DadosEmitirCiot): Codigo | null {
@@ -59,9 +68,7 @@ function validarCiot(dados: DadosEmitirCiot): Codigo | null {
   }
   if (Number(dados.frete.valor.toFixed(2)) <= 0) return CATALOGO_CIOT[CODIGOS_CIOT.FRETE_NAO_INFORMADO]
   // Regra ANTT: na carga lotacao, frete abaixo do piso minimo bloqueia a geracao.
-  if (dados.tipoOperacao === 1 && dados.frete.pisoMinimo !== undefined && dados.frete.valor < dados.frete.pisoMinimo) {
-    return CATALOGO_CIOT[CODIGOS_CIOT.FRETE_ABAIXO_PISO]
-  }
+  if (dados.frete.valor < (pisoMinimoDe(dados) ?? 0)) return CATALOGO_CIOT[CODIGOS_CIOT.FRETE_ABAIXO_PISO]
   return null
 }
 
@@ -121,6 +128,7 @@ export async function emitirCiot(dados: DadosEmitirCiot): Promise<RespostaEmissa
         dataDeclaracao: dataHoraSefaz(dhEmi).replace('T', ' ').slice(0, 19),
         numeroDocumento: dados.numero === undefined ? undefined : String(dados.numero),
         distancia: dados.distanciaKm,
+        tipoCarga: dados.carga.tipoCarga,
         tipoOperacao: dados.tipoOperacao,
       })
 
@@ -144,7 +152,7 @@ export async function emitirCiot(dados: DadosEmitirCiot): Promise<RespostaEmissa
         emitidoEm: dhEmi,
       })
 
-      return { documentoId: documento.id, chaveAcesso: ciot, protocolo, xml: retornoJson, pdfBase64, dados: { verificador, senha } }
+      return { documentoId: documento.id, chaveAcesso: ciot, protocolo, xml: retornoJson, pdfBase64, dados: { verificador, senha, pisoMinimo: pisoMinimoDe(dados) } }
     },
   })
 }

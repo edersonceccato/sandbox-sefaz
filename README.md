@@ -274,6 +274,7 @@ NFS-e, o número do CIOT ou o código do Vale-Pedágio — todos retornados no c
 | POST | `/nfse/substituir` | Emite a NFS-e nova e cancela a original por substituição |
 | POST | `/nfse/cancelar` | Cancela NFS-e |
 | POST | `/ciot/emitir` | Gera CIOT |
+| GET | `/ciot/piso-minimo` | Calcula o piso mínimo de frete da ANTT (distância, eixos, tipo de carga) |
 | POST | `/ciot/retificar` | Retifica CIOT |
 | POST | `/ciot/encerrar` | Encerra CIOT |
 | POST | `/ciot/cancelar` | Cancela CIOT |
@@ -477,15 +478,22 @@ O cancelamento usa `chaveAcesso = "<chave de 50 dígitos>"` (retornada na emiss�
 {
   "contratante": { "documento": "11222333000181", "nome": "Embarcador" },
   "contratado": { "documento": "52998224725", "nome": "Motorista" },
-  "veiculo": { "placa": "ABC1D23" },
-  "carga": { "origem": "Sao Paulo/SP", "destino": "Rio de Janeiro/RJ", "pesoKg": 15000 },
-  "frete": { "valor": 5000.00, "formaPagamento": "PIX", "pisoMinimo": 3000.00 },
+  "veiculo": { "placa": "ABC1D23", "eixos": 6 },
+  "carga": { "origem": "Sao Paulo/SP", "destino": "Rio de Janeiro/RJ", "pesoKg": 15000, "tipoCarga": 5 },
+  "distanciaKm": 435,
+  "frete": { "valor": 5000.00, "formaPagamento": "PIX" },
   "inicioViagem": "2026-12-31T08:00:00Z",
   "fimViagem": "2027-01-05T18:00:00Z"
 }
 ```
 Troque `inicioViagem` por uma data entre hoje e 30 dias à frente (fora disso: `CIOT-208`/`CIOT-271`).
-Na carga lotação (`tipoOperacao` 1, o padrão), se `frete.valor < frete.pisoMinimo`, a geração é **bloqueada** (`CIOT-102`).
+Na carga lotação (`tipoOperacao` 1, o padrão), frete abaixo do piso mínimo **bloqueia** a geração (`CIOT-102`).
+
+O piso é calculado pela tabela da ANTT (**Portaria SUROC 22/2026**): `distância × CCD + CC`, a partir de `distanciaKm`,
+`veiculo.eixos` e `carga.tipoCarga` (1 a 12, códigos da ANTT). São opcionais: `altoDesempenho`, `apenasTracao` e
+`retornoVazioKm`. Se faltar algum dos três primeiros, vale o `frete.pisoMinimo` que você informar. Para só consultar:
+`GET /ciot/piso-minimo?distanciaKm=435&eixos=6&tipoCarga=5`. A ANTT reajusta a tabela algumas vezes por ano: os valores
+ficam em `src/catalogos/piso-minimo.ts`.
 
 ### Vale-Pedágio — emissão
 ```json

@@ -455,9 +455,9 @@ export const EXEMPLO_SUBSTITUIR_NFSE = {
 export const EXEMPLO_EMITIR_CIOT = {
   contratante: { documento: CNPJ, nome: 'EMBARCADOR CONTRATANTE LTDA' },
   contratado: { documento: CPF, nome: 'JOSE MOTORISTA AUTONOMO' },
-  veiculo: { placa: 'ABC1D23' },
-  carga: { origem: 'GUARULHOS/SP', destino: 'VARZEA GRANDE/MT', pesoKg: 15855 },
-  frete: { valor: 11400.0, formaPagamento: 'PIX', pisoMinimo: 5000.0 },
+  veiculo: { placa: 'ABC1D23', eixos: 6 },
+  carga: { origem: 'GUARULHOS/SP', destino: 'VARZEA GRANDE/MT', pesoKg: 15855, tipoCarga: 5 },
+  frete: { valor: 11400.0, formaPagamento: 'PIX' },
   inicioViagem: INICIO_VIAGEM,
   fimViagem: FIM_VIAGEM,
   distanciaKm: 1345,

@@ -4,13 +4,15 @@
 //   POST /ciot/cancelar   -> cancela (ate 24h antes do inicio do transporte)
 //   POST /ciot/encerrar   -> encerra (ate 5 dias do termino previsto)
 //   POST /ciot/retificar  -> retifica (so carga fracionada, ate o encerramento)
+//   GET  /ciot/piso-minimo -> calcula o piso minimo de frete pela tabela da ANTT
 //
 // Os schemas Zod declarados aqui validam a requisicao E geram a
 // documentacao no Swagger (/docs).
 // ─────────────────────────────────────────────
 
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
-import { schemaEmitirCiot, schemaCancelarCiot, schemaEncerrarCiot, schemaRetificarCiot } from './ciot.schemas'
+import { schemaEmitirCiot, schemaCancelarCiot, schemaEncerrarCiot, schemaRetificarCiot, schemaPisoMinimo, schemaRespostaPisoMinimo } from './ciot.schemas'
+import { calcularPisoMinimo } from './ciot.piso'
 import { emitirCiot, cancelarCiot, encerrarCiot, retificarCiot } from './ciot.service'
 import { schemaRespostaEmissao, schemaRespostaCancelamento, schemaRespostaEvento, schemaErro } from '../../shared/schemas/respostas'
 import { EXEMPLO_EMITIR_CIOT, EXEMPLO_CANCELAR_CIOT, EXEMPLO_ENCERRAR_CIOT, EXEMPLO_RETIFICAR_CIOT } from '../../docs/exemplos'
@@ -32,7 +34,8 @@ O numero do CIOT vem em \`chaveAcesso\` — e ele que se informa em \`ciotRef\` 
 
 **Validacoes reais aplicadas**
 - CNPJ/CPF do contratante -> rejeicao **CIOT-100** · do contratado -> **CIOT-101**
-- **Frete abaixo do piso minimo** (\`frete.pisoMinimo\`) **bloqueia a geracao** -> rejeicao **CIOT-102**.
+- **Frete abaixo do piso minimo** **bloqueia a geracao** -> rejeicao **CIOT-102**. O piso e calculado pela tabela da ANTT com
+  \`distanciaKm\`, \`veiculo.eixos\` e \`carga.tipoCarga\` (e volta em \`dados.pisoMinimo\`); sem esses tres, vale o \`frete.pisoMinimo\` informado.
   So na carga lotacao (\`tipoOperacao\` 1, o padrao); a fracionada (2) nao passa por essa validacao
 - Veiculo nao informado -> **CIOT-103** · placa fora do padrao antigo/Mercosul -> **CIOT-205**
 - Rota (origem/destino) vazia -> **CIOT-104** · forma de pagamento vazia -> **CIOT-105**
@@ -145,5 +148,26 @@ O campo \`xml\` traz o **JSON de retorno** no leiaute da ANTT.
       },
     },
     async (request, reply) => reply.status(200).send(await retificarCiot(request.body)),
+  )
+
+  app.get(
+    '/ciot/piso-minimo',
+    {
+      schema: {
+        tags: ['CIOT'],
+        summary: 'Calcular o piso minimo de frete (ANTT)',
+        description: `
+Aplica a Resolucao ANTT 5.867/2020 com os coeficientes da **Portaria SUROC 22/2026**: \`distancia x CCD + CC\`.
+
+- \`tipoCarga\`: 1 granel solido, 2 granel liquido, 3 frigorificada, 4 conteinerizada, 5 carga geral, 6 neogranel, 7 a 11 perigosas (granel solido, granel liquido, frigorificada, conteinerizada, carga geral), 12 granel pressurizada
+- \`altoDesempenho\` e \`apenasTracao\` escolhem a tabela (A, B, C ou D)
+- Quantidade de eixos sem coeficiente usa a imediatamente inferior (ou a superior, se nao houver)
+- \`retornoVazioKm\` soma 92% do CCD por quilometro. Pedagio, lucro e tributos nao entram no piso
+        `.trim(),
+        querystring: schemaPisoMinimo,
+        response: { 200: schemaRespostaPisoMinimo, 400: schemaErro },
+      },
+    },
+    async (request) => calcularPisoMinimo(request.query),
   )
 }
