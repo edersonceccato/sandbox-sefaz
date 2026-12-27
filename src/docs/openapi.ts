@@ -30,7 +30,9 @@ declare module 'fastify' {
 export const TAGS = [
   { name: 'Sandbox', description: 'Status do servico e informacoes gerais do ambiente de treinamento' },
   { name: 'NF-e', description: 'Nota Fiscal Eletronica (modelo 55) - emissao e cancelamento (prazo 24h)' },
+  { name: 'NFC-e', description: 'Nota Fiscal de Consumidor Eletronica (modelo 65)' },
   { name: 'CT-e', description: 'Conhecimento de Transporte Eletronico (modelo 57) - emissao e cancelamento (prazo 7 dias, bloqueado por MDF-e ativo)' },
+  { name: 'CT-e OS', description: 'Conhecimento de Transporte Eletronico para Outros Servicos (modelo 67)' },
   { name: 'MDF-e', description: 'Manifesto Eletronico de Documentos Fiscais (modelo 58) - emissao, encerramento (evento 132) e cancelamento (prazo 24h)' },
   { name: 'NFS-e', description: 'Nota Fiscal de Servico Eletronica (Padrao Nacional) - emissao e cancelamento (prazo 30 dias)' },
   { name: 'CIOT', description: 'Codigo Identificador da Operacao de Transporte (ANTT) - piso minimo de frete e cancelamento ate 24h antes da viagem' },

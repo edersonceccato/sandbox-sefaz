@@ -58,3 +58,18 @@ CREATE TABLE IF NOT EXISTS contadores (
     valor          INTEGER NOT NULL DEFAULT 0,
     "atualizadoEm" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Eventos do documento (carta de correcao, comprovante de entrega, condutor...).
+CREATE TABLE IF NOT EXISTS documentos_eventos (
+    id            TEXT PRIMARY KEY,
+    "documentoId" TEXT NOT NULL REFERENCES documentos(id) ON DELETE CASCADE,
+    "tpEvento"    TEXT NOT NULL,        -- ex.: 110110
+    descricao     TEXT NOT NULL,
+    sequencia     INTEGER NOT NULL,     -- nSeqEvento
+    protocolo     TEXT NOT NULL,
+    cstat         TEXT NOT NULL,
+    xml           TEXT,
+    dados         JSONB NOT NULL,
+    "criadoEm"    TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE ("documentoId", "tpEvento", sequencia)
+);

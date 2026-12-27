@@ -81,6 +81,7 @@ export function resolverSimulacao(catalogo: Catalogo, simular?: string | number 
 // Outros codigos de sucesso que cada operacao aceita via _simular, alem do padrao.
 const SUCESSOS_EQUIVALENTES: Record<string, string[]> = {
   '100': ['150'], // autorizado / autorizado fora de prazo
+  '135': ['134', '136'], // evento vinculado / com alerta / nao vinculado
   '101': ['135', '136', '151', '155'], // cancelado / evento registrado / fora de prazo
 }
 

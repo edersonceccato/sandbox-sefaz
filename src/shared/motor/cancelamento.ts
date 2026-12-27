@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────
 
 import { umPorVez } from './fila'
+import { carimbarCancelado } from '../pdf/carimbo'
 import { Catalogo, Codigo } from '../../catalogos/tipos'
 import { documentosRepo } from '../repositorio/documentos.repository'
 import { prazoExpirado } from '../utils/datas'
@@ -105,7 +106,12 @@ async function executarCancelamento(opcoes: OpcoesCancelamento): Promise<Respost
   // Monta o XML do evento de cancelamento (procEvento...) se houver gerador.
   const xmlEvento = opcoes.gerarEventoXml ? opcoes.gerarEventoXml(documento, protocolo, dhEvento) : null
 
+  // A partir daqui o PDF baixado sai com o carimbo de cancelado.
+  const texto = documento.tipo.startsWith('NF') ? 'CANCELADA' : 'CANCELADO'
+  const pdfBase64 = documento.pdfBase64 && (await carimbarCancelado(documento.pdfBase64, texto))
+
   await documentosRepo.atualizar(documento.id, {
+    pdfBase64,
     status: 'CANCELADO',
     cstat,
     motivo: codigo.mensagem,

@@ -77,9 +77,33 @@ model Documento {
   // Vinculos quando este documento e um MDF-e (documentos transportados)
   vinculos DocumentoVinculado[] @relation("MdfeVinculos")
 
+  // Eventos registrados (carta de correcao, comprovante de entrega, condutor...)
+  eventos DocumentoEvento[]
+
   @@index([tipo, status])
   @@index([emitenteCnpj])
   @@map("documentos")
+}
+
+// Eventos do documento que nao sao cancelamento/encerramento de MDF-e
+// (esses ficam em Documento.xmlEvento).
+model DocumentoEvento {
+  id String @id @default(uuid())
+
+  documentoId String
+  documento   Documento @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+
+  tpEvento  String // ex.: 110110 (carta de correcao)
+  descricao String // descEvento oficial
+  sequencia Int // nSeqEvento
+  protocolo String
+  cstat     String
+  xml       String? @db.Text
+  dados     Json // payload recebido
+  criadoEm  DateTime @default(now())
+
+  @@unique([documentoId, tpEvento, sequencia])
+  @@map("documentos_eventos")
 }
 
 // Relacionamento MDF-e -> CT-e/NF-e transportados.

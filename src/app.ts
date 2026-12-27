@@ -12,6 +12,8 @@ import { BadRequest, ErroHttp } from './shared/erros/erros-http'
 import { registrarDocumentacao } from './docs/openapi'
 
 import { rotasNfe } from './modules/nfe/nfe.routes'
+import { rotasNfce } from './modules/nfce/nfce.routes'
+import { rotasCteos } from './modules/cteos/cteos.routes'
 import { rotasCte } from './modules/cte/cte.routes'
 import { rotasMdfe } from './modules/mdfe/mdfe.routes'
 import { rotasNfse } from './modules/nfse/nfse.routes'
@@ -111,7 +113,7 @@ export async function montarApp(): Promise<FastifyInstance> {
     async () => ({
       servico: 'Sandbox SEFAZ/ANTT - AMBIENTE DE TREINAMENTO',
       aviso: 'SEM VALOR FISCAL. Nao se comunica com SEFAZ, ANTT, prefeituras ou webservices oficiais.',
-      documentos: ['NF-e', 'CT-e', 'MDF-e', 'NFS-e', 'CIOT', 'Vale-Pedagio'],
+      documentos: ['NF-e', 'NFC-e', 'CT-e', 'CT-e OS', 'MDF-e', 'NFS-e', 'CIOT', 'Vale-Pedagio'],
       documentacao: '/docs',
       status: 'ok' as const,
     }),
@@ -119,7 +121,9 @@ export async function montarApp(): Promise<FastifyInstance> {
 
   // ── Rotas dos documentos ──
   await app.register(rotasNfe)
+  await app.register(rotasNfce)
   await app.register(rotasCte)
+  await app.register(rotasCteos)
   await app.register(rotasMdfe)
   await app.register(rotasNfse)
   await app.register(rotasCiot)

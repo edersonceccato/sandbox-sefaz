@@ -64,6 +64,30 @@ export const schemaRespostaCancelamento = z
   })
   .describe('Retorno do evento. Rejeicao tambem volta com HTTP 200, mas com sucesso=false')
 
+// ── Resposta dos demais eventos (carta de correcao, entrega, condutor...) ──
+export const schemaRespostaEvento = schemaRespostaCancelamento
+  .extend({
+    tpEvento: z.string().optional().describe('Tipo do evento (ex.: 110110 = carta de correcao)'),
+    nSeqEvento: z.number().int().optional().describe('Sequencia do evento, por tipo'),
+    xml: z.string().optional().describe('XML do evento registrado'),
+  })
+  .describe('Retorno do evento. Rejeicao tambem volta com HTTP 200, mas com sucesso=false')
+
+// Evento guardado (GET /documentos/{chave}/eventos).
+export const schemaEvento = documental(
+  z.object({
+    id: z.string().uuid(),
+    tpEvento: z.string(),
+    descricao: z.string(),
+    sequencia: z.number().int().describe('nSeqEvento'),
+    protocolo: z.string(),
+    cstat: z.string(),
+    xml: z.string().nullable(),
+    dados: z.any().describe('Payload recebido'),
+    criadoEm: z.string().datetime(),
+  }),
+)
+
 // ── Erros ESTRUTURAIS (payload malformado, rota, rate limit) ──
 export const schemaErro = z
   .object({
@@ -88,7 +112,7 @@ export const schemaDocumento = documental(
   z
     .object({
       id: z.string().uuid(),
-      tipo: z.enum(['NFE', 'CTE', 'MDFE', 'NFSE', 'CIOT', 'VALEPEDAGIO']).describe('Tipo do documento'),
+      tipo: z.enum(['NFE', 'NFCE', 'CTE', 'CTEOS', 'MDFE', 'NFSE', 'CIOT', 'VALEPEDAGIO']).describe('Tipo do documento'),
       chaveAcesso: z.string().nullable().describe('Chave de 44 digitos ou identificador proprio'),
       numero: z.string().nullable(),
       serie: z.string().nullable(),

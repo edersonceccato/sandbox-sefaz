@@ -12,8 +12,9 @@
 import { z } from 'zod'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { documentosRepo } from '../../shared/repositorio/documentos.repository'
+import { eventosRepo } from '../../shared/repositorio/eventos.repository'
 import { NaoEncontrado } from '../../shared/erros/erros-http'
-import { schemaDocumento, schemaCodigoCatalogo, schemaErro } from '../../shared/schemas/respostas'
+import { schemaDocumento, schemaEvento, schemaCodigoCatalogo, schemaErro } from '../../shared/schemas/respostas'
 import { Catalogo } from '../../catalogos/tipos'
 import { CATALOGO_NFE } from '../../catalogos/nfe'
 import { CATALOGO_CTE } from '../../catalogos/cte'
@@ -34,7 +35,7 @@ const CATALOGOS: Record<string, Catalogo> = {
 // Aceita o tipo em qualquer caixa (?tipo=cte ou ?tipo=CTE) e normaliza.
 const schemaTipoDocumento = z.preprocess(
   (valor) => (typeof valor === 'string' ? valor.toUpperCase() : valor),
-  z.enum(['NFE', 'CTE', 'MDFE', 'NFSE', 'CIOT', 'VALEPEDAGIO']).optional(),
+  z.enum(['NFE', 'NFCE', 'CTE', 'CTEOS', 'MDFE', 'NFSE', 'CIOT', 'VALEPEDAGIO']).optional(),
 )
 
 export const rotasConsulta: FastifyPluginAsyncZod = async (app) => {
@@ -97,6 +98,29 @@ XML do evento (se houver), payload original e os documentos vinculados (no caso 
       const documento = await documentosRepo.buscarPorChave(chave)
       if (!documento) throw new NaoEncontrado('Documento nao encontrado na base do sandbox')
       return documento
+    },
+  )
+
+  // Lista os eventos registrados no documento.
+  app.get(
+    '/documentos/:chave/eventos',
+    {
+      schema: {
+        tags: ['Consulta'],
+        summary: 'Listar os eventos de um documento',
+        description: 'Carta de correcao, comprovante de entrega, inclusao de condutor etc., do mais antigo ao mais novo. O cancelamento e o encerramento do MDF-e ficam em `GET /documentos/{chave}/evento`.',
+        params: z.object({ chave: z.string().describe('Chave de acesso ou identificador proprio') }),
+        response: {
+          200: z.object({ total: z.number().int(), eventos: z.array(schemaEvento) }),
+          404: schemaErro.describe('Documento nao encontrado na base do sandbox'),
+        },
+      },
+    },
+    async (request) => {
+      const documento = await documentosRepo.buscarPorChave(request.params.chave)
+      if (!documento) throw new NaoEncontrado('Documento nao encontrado na base do sandbox')
+      const eventos = await eventosRepo.listar(documento.id)
+      return { total: eventos.length, eventos }
     },
   )
 
