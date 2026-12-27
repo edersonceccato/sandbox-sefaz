@@ -9,6 +9,7 @@
 // Obs.: o prazo de 24h (501) so da para provocar por _simular aqui.
 // ─────────────────────────────────────────────
 
+import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { EXEMPLO_EMITIR_CTE, EXEMPLO_EMITIR_NFE } from '../src/docs/exemplos'
 import { calcularDvModulo11, chaveAcessoValida } from '../src/shared/utils/chave-acesso'
@@ -43,7 +44,7 @@ async function esperar(nome: string, corpo: unknown, cstat: string, rota = '/nfe
   if (r.xml && process.env.SALVAR_EM) {
     const arquivo = `${process.env.SALVAR_EM}/${nome.replace(/\W+/g, '-')}`
     writeFileSync(`${arquivo}.xml`, r.xml)
-    writeFileSync(`${arquivo}.pdf`, Buffer.from(r.pdfBase64, 'base64'))
+    if (r.pdfBase64) writeFileSync(`${arquivo}.pdf`, Buffer.from(r.pdfBase64, 'base64'))
   }
   return r
 }
@@ -187,6 +188,140 @@ async function main() {
   await esperar('devolucao', ref('4', base.chaveAcesso), '100')
   await esperar('devolucao de venda (entrada, CFOP 1202)', ref('4', base.chaveAcesso, (p) => { p.tpNF = '0'; p.itens.forEach((i: Payload) => (i.cfop = '1202')) }), '100')
 
+  // ── Regime normal (CRT 3): ICMS, ST, DIFAL, IPI, PIS e COFINS ──
+  // Um item de R$ 1.000,00 vendido a contribuinte de SP: ICMS 18%, IPI 10%, PIS 1,65% e COFINS 7,6%.
+  const hoje = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10)
+  const normal = (alterar: (p: Payload, impostos: Payload, item: Payload) => void = () => {}) =>
+    com((p) => {
+      p.emitente.crt = '3'
+      Object.assign(p.destinatario, { documento: outroCnpj, ie: '110042490114' })
+      p.indFinal = '0'
+      p.itens = [{ descricao: 'PRODUTO TRIBUTADO', ncm: '84714900', cfop: '5102', quantidade: 10, valorUnitario: 100, impostos: {
+        icms: { cst: '00', pICMS: 18 }, ipi: { cst: '50', pIPI: 10 }, pis: { cst: '01', pPIS: 1.65 }, cofins: { cst: '01', pCOFINS: 7.6 }, ibsCbs: { cst: '000', cClassTrib: '000001' },
+      } }]
+      p.valorTotal = 1100
+      alterar(p, p.itens[0].impostos, p.itens[0])
+    })
+  const totalXml = (xml: string) => xml.slice(xml.indexOf('<ICMSTot>'), xml.indexOf('</ICMSTot>'))
+  const conferirTotais = (nome: string, xml: string, esperados: Payload) => {
+    for (const [campo, v] of Object.entries(esperados)) conferir(`xml  ${nome}: ${campo} = ${v}`, tag(totalXml(xml ?? ''), campo) === v, tag(totalXml(xml ?? ''), campo))
+  }
+  const naoContribuinte = (p: Payload) => { Object.assign(p.destinatario, { documento: '52998224725', ie: undefined }); p.indFinal = '1' }
+
+  const crt3 = await esperar('CRT 3 com ICMS, IPI, PIS e COFINS', normal(), '100')
+  conferirXml('CRT 3', crt3.xml)
+  conferir('xml  CRT 3: tag CRT', tag(crt3.xml, 'CRT') === '3')
+  conferirTotais('CRT 3', crt3.xml, { vBC: '1000.00', vICMS: '180.00', vIPI: '100.00', vPIS: '13.53', vCOFINS: '62.32', vProd: '1000.00', vNF: '1100.00' })
+  const finalSp = await esperar('CRT 3 a consumidor final: IPI entra na base do ICMS', normal((p) => (p.indFinal = '1')), '100')
+  conferirTotais('IPI na base', finalSp.xml, { vBC: '1100.00', vICMS: '198.00' })
+  const st = await esperar('CST 10 com ST por MVA', normal((p, i, item) => { i.icms = { cst: '10', pICMS: 18, pMVAST: 40, pICMSST: 18 }; item.cest = '21.001.00'; item.cfop = '5401'; p.valorTotal = 1197.2 }), '100')
+  conferirTotais('ST', st.xml, { vBCST: '1540.00', vST: '97.20', vNF: '1197.20' })
+  const acessorias = await esperar('frete, seguro, desconto e outras despesas', normal((p, _i, item) => { Object.assign(item, { frete: 50, seguro: 10, desconto: 100, outrasDespesas: 40 }); p.valorTotal = 1100 }), '100')
+  conferirTotais('acessorias', acessorias.xml, { vFrete: '50.00', vSeg: '10.00', vDesc: '100.00', vOutro: '40.00', vBC: '1000.00' })
+  conferir('xml  frete destacado: modFrete 0', tag(acessorias.xml, 'modFrete') === '0')
+  const icms = (dados: Payload, extra: (p: Payload, item: Payload) => void = () => {}) => normal((p, i, item) => { i.icms = dados; extra(p, item) })
+  await esperar('CST 20 com reducao de base', icms({ cst: '20', pRedBC: 33.33, pICMS: 18 }), '100')
+  for (const cst of ['40', '41', '50']) await esperar(`CST ${cst}`, icms({ cst }), '100')
+  const diferido = await esperar('CST 51 com diferimento parcial', icms({ cst: '51', pICMS: 18, pDif: 50 }), '100')
+  conferirTotais('diferimento', diferido.xml, { vICMS: '90.00' })
+  await esperar('CST 30', icms({ cst: '30', pMVAST: 40, pICMSST: 18 }, (p, item) => { item.cest = '2100100'; p.valorTotal = 1377.2 }), '100')
+  await esperar('CST 60 com ST retida', icms({ cst: '60', vBCSTRet: 1400, pST: 18, vICMSSubstituto: 180, vICMSSTRet: 72 }, (_p, item) => (item.cest = '2100100')), '100')
+  await esperar('CST 70', icms({ cst: '70', pRedBC: 10, pICMS: 18, pICMSST: 18, pMVAST: 40 }, (p, item) => { item.cest = '2100100'; p.valorTotal = 1215.2 }), '100')
+  await esperar('CST 90 so com ICMS', icms({ cst: '90', pICMS: 18 }), '100')
+  await esperar('CRT 2 usa CST', normal((p, i) => { p.emitente.crt = '2'; delete i.ibsCbs }), '100')
+
+  const simples = (dados: Payload, extra: (p: Payload, item: Payload) => void = () => {}) =>
+    normal((p, i, item) => { p.emitente.crt = '1'; item.impostos = { icms: dados }; p.valorTotal = 1000; extra(p, item) })
+  const credito = await esperar('CSOSN 101 com credito', simples({ csosn: '101', pCredSN: 2.5 }), '100')
+  conferir('xml  CSOSN 101: credito de 25.00', tag(credito.xml, 'vCredICMSSN') === '25.00', tag(credito.xml, 'vCredICMSSN'))
+  await esperar('CSOSN 201', simples({ csosn: '201', pCredSN: 2.5, pMVAST: 40, pICMSST: 18 }, (p, item) => { item.cest = '2100100'; p.valorTotal = 1072 }), '100')
+  await esperar('CSOSN 202', simples({ csosn: '202', pMVAST: 40, pICMSST: 18 }, (p, item) => { item.cest = '2100100'; p.valorTotal = 1072 }), '100')
+  await esperar('CSOSN 500', simples({ csosn: '500' }, (_p, item) => (item.cest = '2100100')), '100')
+  await esperar('CSOSN 900 completo', simples({ csosn: '900', pICMS: 18, pICMSST: 18, pMVAST: 40, pCredSN: 1 }, (p, item) => { item.cest = '2100100'; p.valorTotal = 1072 }), '100')
+
+  // DIFAL: SP -> RJ, consumidor final nao contribuinte, 12% x 20% com 2% de FCP.
+  const difal = (alterar: (p: Payload, i: Payload, item: Payload) => void = () => {}) =>
+    normal((p, i, item) => {
+      naoContribuinte(p); rj(p); item.cfop = '6108'; delete i.ipi; p.valorTotal = 1000
+      i.icms.pICMS = 12
+      i.icmsUfDest = { pICMSUFDest: 20, pFCPUFDest: 2 }
+      alterar(p, i, item)
+    })
+  const comDifal = await esperar('DIFAL interestadual', difal(), '100')
+  conferirTotais('DIFAL', comDifal.xml, { vICMSUFDest: '80.00', vFCPUFDest: '20.00' })
+  await esperar('DIFAL ausente', difal((_p, i) => delete i.icmsUfDest), '694')
+  await esperar('DIFAL em operacao interna', normal((_p, i) => (i.icmsUfDest = { pICMSUFDest: 20 })), '695')
+  await esperar('DIFAL de 4% em produto nacional', difal((_p, i) => (i.icmsUfDest.pICMSInter = 4)), '697')
+  await esperar('DIFAL de 7% em SP -> RJ', difal((_p, i) => (i.icmsUfDest.pICMSInter = 7)), '698')
+  await esperar('FCP do destino errado', difal((_p, i) => (i.icmsUfDest.vFCPUFDest = 1)), '793')
+  await esperar('total do DIFAL errado', difal((p) => (p.totais = { vICMSUFDest: 1 })), '799')
+
+  await esperar('CST com CRT 1', normal((p, i) => { p.emitente.crt = '1'; delete i.ibsCbs }), '590')
+  await esperar('CSOSN com CRT 3', icms({ csosn: '102' }), '591')
+  await esperar('CRT 3 sem impostos', normal((_p, _i, item) => delete item.impostos), '400')
+  await esperar('CST 00 sem aliquota', icms({ cst: '00' }), '400')
+  await esperar('vICMS diferente de BC x aliquota', icms({ cst: '00', pICMS: 18, vICMS: 100 }), '528')
+  await esperar('vICMSOp errado no CST 51', icms({ cst: '51', pICMS: 18, vICMSOp: 1 }), '351')
+  await esperar('vICMSDif errado no CST 51', icms({ cst: '51', pICMS: 18, pDif: 50, vICMSDif: 1 }), '352')
+  await esperar('vICMS errado no CST 51', icms({ cst: '51', pICMS: 18, pDif: 50, vICMS: 1 }), '353')
+  await esperar('CST 50 a nao contribuinte', icms({ cst: '50' }, naoContribuinte), '508')
+  await esperar('CST 51 a contribuinte isento de IE', icms({ cst: '51' }, (p) => { rj(p); p.idDest = '1'; p.destinatario.ie = 'ISENTO' }), '529')
+  await esperar('CSOSN 101 a nao contribuinte', simples({ csosn: '101', pCredSN: 1 }, naoContribuinte), '600')
+  await esperar('nao contribuinte sem consumidor final', normal((p) => { naoContribuinte(p); p.indFinal = '0' }), '696')
+  await esperar('importado com mais de 4% interestadual', normal((p, _i, item) => { rj(p); p.destinatario.ie = undefined; naoContribuinte(p); item.cfop = '6108'; item.origem = '1' }), '663')
+  await esperar('18% interestadual', difal((_p, i) => (i.icms.pICMS = 18)), '693')
+  await esperar('ST sem CEST', icms({ cst: '10', pICMS: 18, pMVAST: 40, pICMSST: 18 }), '806')
+  await esperar('modBCST 4 sem MVA', icms({ cst: '10', pICMS: 18, modBCST: '4', pICMSST: 18 }, (_p, item) => (item.cest = '2100100')), '932')
+  await esperar('MVA sem modBCST 4', icms({ cst: '10', pICMS: 18, modBCST: '6', pMVAST: 40, pICMSST: 18 }, (_p, item) => (item.cest = '2100100')), '933')
+  await esperar('enquadramento de IPI inexistente', normal((_p, i) => (i.ipi.cEnq = '200')), '387')
+  await esperar('enquadramento de IPI de outro CST', normal((_p, i) => (i.ipi = { cst: '52', cEnq: '101' })), '388')
+  // De 2027 em diante PIS e COFINS deixam de ser obrigatorios na nota.
+  await esperar('sem PIS', normal((_p, i) => delete i.pis), hoje < '2027' ? '745' : '100')
+  await esperar('sem COFINS', normal((_p, i) => delete i.cofins), hoje < '2027' ? '748' : '100')
+  await esperar('desconto maior que o produto', normal((_p, _i, item) => (item.desconto = 1001)), '483')
+  await esperar('total sem somar o IPI', normal((p) => (p.valorTotal = 1000)), '610')
+  for (const [campo, cstat] of Object.entries({ vBC: '531', vICMS: '532', vBCST: '533', vST: '534', vProd: '564', vFrete: '535', vSeg: '536', vDesc: '537', vIPI: '538', vPIS: '602', vCOFINS: '603', vOutro: '604', vFCPUFDest: '798' }))
+    await esperar(`total ${campo} diferente da soma`, normal((p) => (p.totais = { [campo]: 1 })), cstat)
+  await esperar('totais informados certos', normal((p) => (p.totais = { vBC: 1000, vICMS: 180, vIPI: 100 })), '100')
+
+  // ── IBS/CBS (NT 2025.002): base de 744,15 = 1000 - ICMS - PIS - COFINS ──
+  const [pUf, pMun, pCbs, vUf, vMun, vCbs] = hoje < '2027' ? ['0.1000', '0.0000', '0.9000', '0.74', '0.00', '6.70'] : ['0.0500', '0.0500', '10.4000', '0.37', '0.37', '77.39']
+  const ibs = (dados: Payload, extra: (p: Payload) => void = () => {}) => normal((p, i) => { Object.assign(i.ibsCbs, dados); extra(p) })
+  const grupo = (xml: string) => xml.slice(xml.indexOf('<IBSCBS>'), xml.indexOf('</IBSCBS>'))
+  conferir('xml  IBS/CBS: aliquotas da data de emissao', [pUf, pMun, pCbs].join() === ['pIBSUF', 'pIBSMun', 'pCBS'].map((c) => tag(grupo(crt3.xml), c)).join(), grupo(crt3.xml))
+  conferir('xml  IBS/CBS: base sem ICMS, PIS, COFINS e IPI', tag(grupo(crt3.xml), 'vBC') === '744.15', tag(grupo(crt3.xml), 'vBC'))
+  conferir('xml  IBS/CBS: valores', [vUf, vMun, vCbs].join() === ['vIBSUF', 'vIBSMun', 'vCBS'].map((c) => tag(grupo(crt3.xml), c)).join(), grupo(crt3.xml))
+  const totalIbs = crt3.xml.slice(crt3.xml.indexOf('<IBSCBSTot>'), crt3.xml.indexOf('</total>'))
+  conferir('xml  IBS/CBS: totais', tag(totalIbs, 'vBCIBSCBS') === '744.15' && tag(totalIbs, 'vIBSUF') === vUf && tag(totalIbs, 'vCBS') === vCbs, totalIbs)
+  // vNFTot so existe a partir da cobranca (01/03/2027).
+  conferir('xml  IBS/CBS: vNFTot', tag(totalIbs, 'vNFTot') === (hoje < '2027-03-01' ? undefined : '1178.13'), tag(totalIbs, 'vNFTot'))
+  const reduzida = await esperar('CST 200 com reducao de 60%', ibs({ cst: '200', cClassTrib: '200032' }), '100')
+  conferir('xml  CST 200: gRed com aliquota efetiva', tag(grupo(reduzida.xml), 'pRedAliq') === '60.0000' && tag(grupo(reduzida.xml), 'pAliqEfet') === (Number(pUf) * 0.4).toFixed(4), grupo(reduzida.xml))
+  const imune = await esperar('CST 410 sem o grupo de valores', ibs({ cst: '410', cClassTrib: '410004' }), '100')
+  conferir('xml  CST 410: sem gIBSCBS', !imune.xml?.includes('<gIBSCBS>'))
+  const semGrupo = (alterar: (p: Payload) => void = () => {}) => normal((p, i) => { delete i.ibsCbs; alterar(p) })
+  await esperar('CRT 3 sem o grupo IBS/CBS', semGrupo(), '1115')
+  await esperar('nota de ajuste sem o grupo', semGrupo((p) => (p.finNFe = '3')), '100')
+  await esperar('nota de ajuste com o grupo', normal((p) => (p.finNFe = '3')), '1307')
+  await esperar('devolucao sem o grupo, de nota de 2026 em diante', semGrupo((p) => { p.finNFe = '4'; p.itens[0].cfop = '5202'; p.chaveReferenciada = crt3.chaveAcesso }), hoje < '2027' ? '100' : '1115')
+  await esperar('CST do IBS/CBS inexistente', ibs({ cst: '999' }), '1020')
+  await esperar('cClassTrib inexistente', ibs({ cClassTrib: '000999' }), '1023')
+  await esperar('cClassTrib de outro CST', ibs({ cClassTrib: '200032' }), '1024')
+  await esperar('cClassTrib que nao vale para a NF-e', ibs({ cClassTrib: '000002' }), '1025')
+  await esperar('CST que o sandbox nao simula', ibs({ cst: '510', cClassTrib: '510001' }), '400')
+  await esperar('grupo IBS/CBS no Simples', simples({ csosn: '102' }, (_p, item) => (item.impostos.ibsCbs = { cst: '000', cClassTrib: '000001' })), '400')
+  await esperar('aliquotas de 2027', ibs({ pIBSUF: 0.05, pIBSMun: 0.05, pCBS: 10.4 }), '100')
+  await esperar('aliquotas de 2026', ibs({ pIBSUF: 0.1, pIBSMun: 0, pCBS: 0.9 }), hoje < '2027-03-01' ? '100' : '1026')
+  await esperar('aliquota do IBS UF', ibs({ pIBSUF: 1 }), '1026')
+  await esperar('aliquota do IBS municipal', ibs({ pIBSMun: 1 }), '1036')
+  await esperar('aliquota da CBS', ibs({ pCBS: 8.8 }), '1037')
+  await esperar('valor do IBS UF', ibs({ vIBSUF: 9 }), '1041')
+  await esperar('valor do IBS municipal', ibs({ vIBSMun: 9 }), '1052')
+  await esperar('valor do IBS do item', ibs({ vIBS: 9 }), '1150')
+  await esperar('valor da CBS', ibs({ vCBS: 999 }), '1069')
+  for (const [campo, cstat] of Object.entries({ vIBSUF: '1080', vIBSMun: '1084', vIBS: '1085', vCBS: '1091' }))
+    await esperar(`total ${campo} diferente da soma`, normal((p) => (p.totais = { [campo]: 999 })), cstat)
+
   // ── Payload invalido e _simular ──
   await esperar('corpo vazio', {}, '400')
   await esperar('valor negativo', com((p) => (p.valorTotal = -1)), '400')
@@ -200,6 +335,60 @@ async function main() {
   const sim = await esperar('_simular 220', com((p) => (p._simular = 220)), '220')
   conferir('220 com o texto oficial', String(sim.mensagem).includes('identificação igual à identificação do emitente'), sim.mensagem)
   await esperar('_simular 150', com((p) => (p._simular = '150')), '150')
+
+  // ── Eventos ──
+  const alvo = (await esperar('nota para os eventos', EXEMPLO_EMITIR_NFE, '100')).chaveAcesso as string
+  const chaveNfce = chaveCom(chave43.slice(0, 20) + '65' + chave43.slice(22))
+  const carta = (nome: string, corpo: Payload, cstat: string) => esperar(nome, { chaveAcesso: alvo, correcao: 'Endereço de entrega: RUA C, 30 & fundos', ...corpo }, cstat, '/nfe/carta-correcao')
+  const cce = await carta('evento carta de correcao', {}, '135')
+  conferir('xml  carta: Id, autor, orgao e texto', cce.xml?.includes(`Id="ID110110${alvo}01"`) && tag(cce.xml, 'cOrgao') === '35' && tag(cce.xml, 'xCorrecao')?.endsWith('30 &amp; fundos'), cce.xml?.slice(0, 300))
+  await carta('carta com 14 caracteres', { correcao: 'x'.repeat(14) }, '493')
+  await carta('carta com 1001 caracteres', { correcao: 'x'.repeat(1001) }, '493')
+  await carta('carta de NFC-e', { chaveAcesso: chaveNfce }, '784')
+  await carta('carta de nota inexistente', { chaveAcesso: inexistente }, '494')
+  for (let n = 2; n < 20; n++) await post('/nfe/carta-correcao', { chaveAcesso: alvo, correcao: `Correcao numero ${n} da nota` })
+  const vigesima = await carta('evento vigesima carta', {}, '135')
+  conferir('xml  carta: nSeqEvento 20', vigesima.nSeqEvento === 20 && vigesima.xml?.includes(`${alvo}20"`), vigesima.nSeqEvento)
+  await carta('carta numero 21', {}, '594')
+
+  const entregar = (nome: string, corpo: Payload, cstat: string) =>
+    esperar(nome, { chaveAcesso: alvo, recebedor: { nome: 'MARIA EXEMPLO', documento: '123456789' }, imagemBase64: 'aW1hZ2Vt', latitude: -23.55052, longitude: -46.633308, ...corpo }, cstat, '/nfe/comprovante-entrega')
+  const ontem = new Date(Date.now() - 86400000).toISOString()
+  const amanha = new Date(Date.now() + 86400000).toISOString()
+  await entregar('entrega no futuro', { dataHoraEntrega: amanha }, '821')
+  await entregar('hash no futuro', { dataHoraHash: amanha }, '822')
+  await entregar('entrega antes da emissao', { dataHoraEntrega: ontem }, '823')
+  await entregar('hash antes da emissao', { dataHoraHash: ontem }, '824')
+  await entregar('entrega de NFC-e', { chaveAcesso: chaveNfce }, '450')
+  await entregar('recebedor sem documento', { recebedor: { nome: 'MARIA', documento: '1' } }, '493')
+  await entregar('hash fora do formato', { imagemBase64: undefined, hashComprovante: 'abc' }, '493')
+  await entregar('sem imagem nem hash', { imagemBase64: undefined }, '400')
+  const cancelarEntrega = (nome: string, protocoloEvento: string, cstat: string) => esperar(nome, { chaveAcesso: alvo, protocoloEvento }, cstat, '/nfe/comprovante-entrega/cancelar')
+  await cancelarEntrega('cancelar entrega que nao existe', '135260000000000', '459')
+  const entrega = await entregar('evento comprovante de entrega', {}, '135')
+  const hashEsperado = createHash('sha1').update(`${alvo}aW1hZ2Vt`).digest('base64')
+  conferir('xml  entrega: orgao 91 e hash', tag(entrega.xml ?? '', 'cOrgao') === '91' && tag(entrega.xml ?? '', 'hashComprovante') === hashEsperado, entrega.xml?.slice(0, 300))
+  await entregar('segundo comprovante', {}, '825')
+  await esperar('cancelar NF-e ja entregue', { chaveAcesso: alvo, justificativa: 'Cancelamento de teste' }, '826', '/nfe/cancelar')
+  await cancelarEntrega('protocolo de outro evento', '135260000000000', '460')
+  await cancelarEntrega('evento cancelamento da entrega', entrega.protocolo, '135')
+  await cancelarEntrega('cancelar a entrega de novo', entrega.protocolo, '573')
+  await entregar('evento novo comprovante depois do cancelamento', {}, '135').then((r) => cancelarEntrega('evento cancelar o segundo', r.protocolo, '135'))
+  await esperar('cancelar a nota depois dos eventos', { chaveAcesso: alvo, justificativa: 'Cancelamento de teste' }, '101', '/nfe/cancelar')
+  await carta('carta de nota cancelada', {}, '580')
+  await entregar('entrega de nota cancelada', {}, '580')
+  const eventos = await (await fetch(`${BASE}/documentos/${alvo}/eventos`)).json()
+  conferir('consulta dos eventos da nota', JSON.stringify(eventos).match(/"tpEvento":"110110"/g)?.length === 20, JSON.stringify(eventos).slice(0, 200))
+
+  // ── Status do servico ──
+  const status = async (consulta: string) => (await fetch(`${BASE}/nfe/status${consulta}`)).json() as Promise<Payload>
+  const emOperacao = await status('')
+  conferir('107  status do servico', emOperacao.cstat === '107' && emOperacao.sucesso && tag(emOperacao.xml, 'cUF') === '35', JSON.stringify(emOperacao))
+  if (process.env.SALVAR_EM) writeFileSync(`${process.env.SALVAR_EM}/status.xml`, emOperacao.xml)
+  const parado = await status('?uf=mg&_simular=109')
+  conferir('109  servico paralisado em MG', parado.cstat === '109' && !parado.sucesso && parado.cUF === '31', JSON.stringify(parado))
+  conferir('400  status de UF inexistente', (await fetch(`${BASE}/nfe/status?uf=ZZ`)).status === 400)
+  conferir('400  status com codigo de outra operacao', (await fetch(`${BASE}/nfe/status?_simular=100`)).status === 400)
 
   // ── Cancelamento ──
   const justificativa = 'Cancelamento de teste da NF-e & cia'

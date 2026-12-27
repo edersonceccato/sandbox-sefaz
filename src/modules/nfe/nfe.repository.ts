@@ -14,6 +14,7 @@ export const nfeRepo = {
         OR: [
           { tipo: 'MDFE', vinculos: { some: { chaveDocumento: chave } } },
           { tipo: 'CTE', payload: { path: ['documentos'], array_contains: [{ chave }] } },
+          { tipo: 'CTE', payload: { path: ['entregas'], array_contains: [{ nfes: [chave] }] } }, // CT-e Simplificado
         ],
       },
       select: { id: true },

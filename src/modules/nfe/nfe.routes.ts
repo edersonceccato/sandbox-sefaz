@@ -2,16 +2,29 @@
 // Rotas da NF-e (modelo 55).
 //   POST /nfe/emitir     -> emite (autoriza ou rejeita com cStat real)
 //   POST /nfe/cancelar   -> cancela (valida prazo de 24h)
+//   POST /nfe/carta-correcao               -> evento 110110
+//   POST /nfe/comprovante-entrega          -> evento 110130
+//   POST /nfe/comprovante-entrega/cancelar -> evento 110131
+//   GET  /nfe/status     -> status do servico (107, 108, 109)
 //
 // Os schemas Zod declarados aqui validam a requisicao E geram a
 // documentacao no Swagger (/docs).
 // ─────────────────────────────────────────────
 
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
-import { schemaEmitirNfe, schemaCancelarNfe } from './nfe.schemas'
+import {
+  schemaEmitirNfe,
+  schemaCancelarNfe,
+  schemaCartaCorrecaoNfe,
+  schemaComprovanteEntregaNfe,
+  schemaCancelarEntregaNfe,
+  schemaConsultaStatusNfe,
+  schemaRespostaStatusNfe,
+} from './nfe.schemas'
+import { registrarCartaCorrecaoNfe, registrarComprovanteEntregaNfe, cancelarComprovanteEntregaNfe, consultarStatusNfe } from './nfe.eventos'
 import { emitirNfe, cancelarNfe } from './nfe.service'
-import { schemaRespostaEmissao, schemaRespostaCancelamento, schemaErro } from '../../shared/schemas/respostas'
-import { EXEMPLO_EMITIR_NFE, EXEMPLO_CANCELAR_NFE } from '../../docs/exemplos'
+import { schemaRespostaEmissao, schemaRespostaCancelamento, schemaRespostaEvento, schemaErro } from '../../shared/schemas/respostas'
+import { EXEMPLO_EMITIR_NFE, EXEMPLO_CANCELAR_NFE, EXEMPLO_CARTA_CORRECAO_NFE, EXEMPLO_COMPROVANTE_ENTREGA_NFE, EXEMPLO_CANCELAR_COMPROVANTE_NFE } from '../../docs/exemplos'
 
 export const rotasNfe: FastifyPluginAsyncZod = async (app) => {
   // Emissao de NF-e
@@ -29,10 +42,24 @@ Emite uma NF-e simulada e devolve o **XML no layout oficial** (\`nfeProc\`), o *
 - Emitente: CNPJ **207**, CPF **401**, serie **244**/**495**/**503**, municipio **272**/**273**, IE **229**/**209**/**554**
 - Destinatario: CNPJ **208**, CPF **237**, nome **724**, endereco **726**, municipio **274**/**275**, IE **210**/**805**
 - Itens: NCM **777**/**471**, CFOP **770**/**518**/**519**/**731**/**732**/**733**, valor x quantidade **629**
-- Total diferente da soma dos itens (tolerancia de R$ 0,50) -> **610**
+- Total (produtos - desconto + ST + frete + seguro + outras despesas + IPI) com diferenca acima de R$ 0,50 -> **610**
+- ICMS: CST com CRT 1 **590**, CSOSN com CRT 2/3 **591**, valor diferente de base x aliquota **528**, CST 51 **351**/**352**/**353**,
+  destinatario nao contribuinte **508**/**600**, isento **529**, aliquota interestadual **663**/**693**, ST sem CEST **806**, MVA **932**/**933**
+- DIFAL: ausente **694**, indevido **695**, aliquota **697**/**698**, FCP **793**
+- IPI: enquadramento **387**/**388**. PIS e COFINS ausentes: **745**/**748** (so ate 31/12/2026)
+- IBS/CBS (so CRT 3): grupo ausente **1115**, CST/cClassTrib **1020**/**1023**/**1024**/**1025**, aliquotas **1026**/**1036**/**1037**,
+  valores **1041**/**1052**/**1150**/**1069**
+- \`totais\` diferentes da soma dos itens: **531** a **538**, **564**, **602**, **603**, **604**, **798**, **799**, **1080**, **1084**, **1085**, **1091**
 - Complementar (\`finNFe=2\`): sem \`chaveReferenciada\` **254**, outro emitente **269**, nota inexistente **267** ou cancelada **686**
 - Devolucao (\`finNFe=4\`): sem referencia **321**, CFOP que nao e de devolucao **327**, valor maior que o original **545**
 - Numero ja usado **204** (ou **218**, se a nota foi cancelada)
+
+**Impostos**
+- Sem \`emitente.crt\`, o emitente e do Simples (CRT 1) e cada item sai com CSOSN 102, sem imposto destacado.
+- Com CRT 2 ou 3, mande \`itens[].impostos\` (nomes das tags oficiais). Informe CST e aliquotas: base e valor sao calculados.
+  O que voce informar e conferido, e o erro volta com o codigo da SEFAZ.
+- As aliquotas do IBS/CBS saem da data de emissao: 0,1% e 0,9% em 2026; 0,05% + 0,05% e 10,4% em 2027. Ate 28/02/2027 as duas tabelas sao aceitas.
+- A falta do grupo IBS/CBS rejeita aqui (**1115**) porque o sandbox imita o ambiente de homologacao; em producao essa regra ainda nao vigora.
 
 **Detalhes**
 - \`numero\` e opcional: sem ele, o sandbox atribui o proximo numero da serie (por CNPJ + serie).
@@ -75,6 +102,7 @@ Registra o evento de cancelamento e guarda o XML \`procEventoNFe\`
 - NF-e ja cancelada -> rejeicao **573** (duplicidade de evento)
 - Chave inexistente **494**, com DV errado **236** ou de outro modelo **618**
 - NF-e com CT-e ou MDF-e nao cancelado -> rejeicao **690**
+- NF-e com comprovante de entrega nao cancelado -> rejeicao **826**
         `.trim(),
         body: schemaCancelarNfe,
         exemplo: EXEMPLO_CANCELAR_NFE,
@@ -88,5 +116,92 @@ Registra o evento de cancelamento e guarda o XML \`procEventoNFe\`
       const resposta = await cancelarNfe(request.body)
       return reply.status(200).send(resposta)
     },
+  )
+
+  // Carta de correcao
+  app.post(
+    '/nfe/carta-correcao',
+    {
+      schema: {
+        tags: ['NF-e'],
+        summary: 'Registrar carta de correcao (evento 110110)',
+        description: `
+Registra a CC-e e devolve o XML \`procEventoNFe\`. Os eventos da nota ficam em \`GET /documentos/{chave}/eventos\`.
+
+**Regras**
+- Texto de **15 a 1000 caracteres** -> senao **493** (schema do evento)
+- No maximo **20** cartas por nota -> **594**. Cada carta nova substitui a anterior
+- Nota cancelada -> **580**. Chave de NFC-e -> **784**. Chave inexistente -> **494**
+- O MOC 7.0 e o Ajuste SINIEF 07/05 nao fixam prazo, entao o sandbox tambem nao.
+        `.trim(),
+        body: schemaCartaCorrecaoNfe,
+        exemplo: EXEMPLO_CARTA_CORRECAO_NFE,
+        response: { 200: schemaRespostaEvento.describe('Evento registrado (135) ou rejeitado (sucesso=false)'), 400: schemaErro },
+      },
+    },
+    async (request, reply) => reply.status(200).send(await registrarCartaCorrecaoNfe(request.body)),
+  )
+
+  // Comprovante de entrega
+  app.post(
+    '/nfe/comprovante-entrega',
+    {
+      schema: {
+        tags: ['NF-e'],
+        summary: 'Registrar comprovante de entrega (evento 110130)',
+        description: `
+Registra a entrega da mercadoria (NT 2021.001). A imagem nao e guardada: vai para o evento o hash SHA-1 de chave + imagem em Base64.
+
+**Regras**
+- Entrega ou hash depois do registro do evento -> **821**/**822**; antes da emissao da nota -> **823**/**824**
+- Ja existe comprovante nao cancelado -> **825**
+- Nota cancelada -> **580**. Chave de NFC-e -> **450**. Dados fora do schema -> **493**
+- Enquanto o comprovante valer, a NF-e nao pode ser cancelada (**826**)
+        `.trim(),
+        body: schemaComprovanteEntregaNfe,
+        exemplo: EXEMPLO_COMPROVANTE_ENTREGA_NFE,
+        response: { 200: schemaRespostaEvento.describe('Evento registrado (135) ou rejeitado (sucesso=false)'), 400: schemaErro },
+      },
+    },
+    async (request, reply) => reply.status(200).send(await registrarComprovanteEntregaNfe(request.body)),
+  )
+
+  app.post(
+    '/nfe/comprovante-entrega/cancelar',
+    {
+      schema: {
+        tags: ['NF-e'],
+        summary: 'Cancelar comprovante de entrega (evento 110131)',
+        description: `
+Informe em \`protocoloEvento\` o protocolo devolvido no registro do comprovante.
+
+**Regras**
+- Nota sem comprovante de entrega -> **459**. Protocolo diferente do registrado -> **460**. Comprovante ja cancelado -> **573**
+        `.trim(),
+        body: schemaCancelarEntregaNfe,
+        exemplo: EXEMPLO_CANCELAR_COMPROVANTE_NFE,
+        response: { 200: schemaRespostaEvento.describe('Evento registrado (135) ou rejeitado (sucesso=false)'), 400: schemaErro },
+      },
+    },
+    async (request, reply) => reply.status(200).send(await cancelarComprovanteEntregaNfe(request.body)),
+  )
+
+  // Status do servico
+  app.get(
+    '/nfe/status',
+    {
+      schema: {
+        tags: ['NF-e'],
+        summary: 'Consultar o status do servico da NF-e',
+        description: `
+Como o servico \`NFeStatusServico4\`: devolve **107** (Servico em Operacao) e o XML \`retConsStatServ\`.
+
+Use \`?_simular=108\` (paralisado momentaneamente) ou \`?_simular=109\` (paralisado sem previsao) para treinar a contingencia.
+        `.trim(),
+        querystring: schemaConsultaStatusNfe,
+        response: { 200: schemaRespostaStatusNfe, 400: schemaErro },
+      },
+    },
+    async (request) => consultarStatusNfe(request.query),
   )
 }

@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────
 // Tabela CFOP da NF-e (Informe Tecnico 2023.002, Portal da NF-e / SVRS):
-// so os codigos que podem ser usados na NF-e (indNFe=1) e os de devolucao
-// (indDevol=1). Sustenta as rejeicoes 770, 327 e 328.
+// os que podem ser usados na NF-e (indNFe=1), os de devolucao (indDevol=1),
+// de retorno (indRetor=1) e de remessa (indRemes=1). Sustenta as rejeicoes 770, 327,
+// 328 e as excecoes das regras de ICMS (508, 663, 693, 694 e 698).
 // Fontes: https://dfe-portal.svrs.rs.gov.br/NFe/Documentos
 //         https://github.com/comet-erp/cometerp-tabelas (transcricao, conferida com outras duas)
 // ─────────────────────────────────────────────
@@ -48,4 +49,17 @@ export const CFOPS_DEVOLUCAO = lista(`
   5216 5410 5411 5412 5413 5503 5553 5555 5556 5660 5661 5662 5918 5919 5921 6201 6202 6208 6209 6210
   6213 6214 6215 6216 6410 6411 6412 6413 6503 6553 6555 6556 6660 6661 6662 6918 6919 6921 7201 7202
   7210 7211 7212 7553 7556
+`)
+
+export const CFOPS_RETORNO = lista(`
+  1414 1415 1453 1454 1455 1554 1657 1664 1902 1903 1904 1906 1907 1909 1913 1914 1916 1921 1925 2414
+  2415 2453 2454 2455 2554 2657 2664 2902 2903 2904 2906 2907 2909 2913 2914 2916 2921 2925 5453 5454
+  5455 5664 5665 5902 5903 5906 5907 5909 5913 5916 5925 6453 6454 6455 6664 6665 6902 6903 6906 6907
+  6909 6913 6916 6925
+`)
+
+export const CFOPS_REMESSA = lista(`
+  5414 5415 5451 5452 5501 5502 5504 5505 5554 5657 5663 5666 5901 5904 5905 5908 5910 5911 5912 5914
+  5915 5917 5920 5923 5924 5934 6414 6415 6451 6452 6501 6502 6504 6505 6554 6657 6663 6666 6901 6904
+  6905 6908 6910 6911 6912 6914 6915 6917 6920 6923 6924 6934
 `)

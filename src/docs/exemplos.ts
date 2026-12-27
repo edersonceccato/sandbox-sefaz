@@ -69,6 +69,100 @@ export const EXEMPLO_CANCELAR_NFE = {
   justificativa: 'Cancelamento de teste dentro do prazo legal de 24 horas',
 }
 
+// POST /nfe/emitir - regime normal: ICMS 18%, IPI 10%, PIS, COFINS e IBS/CBS (vNF = 1000 + 100 de IPI)
+export const EXEMPLO_EMITIR_NFE_REGIME_NORMAL = {
+  ...EXEMPLO_EMITIR_NFE,
+  emitente: { ...EXEMPLO_EMITIR_NFE.emitente, crt: '3' },
+  destinatario: { ...EXEMPLO_EMITIR_NFE.destinatario, documento: '11444777000161', ie: '110042490114', nome: 'COMERCIO EXEMPLO LTDA' },
+  indFinal: '0',
+  itens: [
+    {
+      codigo: 'P100', descricao: 'NOTEBOOK DE TREINAMENTO', ncm: '84714900', cfop: '5102', unidade: 'UN', quantidade: 10, valorUnitario: 100,
+      impostos: {
+        icms: { cst: '00', pICMS: 18 },
+        ipi: { cst: '50', pIPI: 10 },
+        pis: { cst: '01', pPIS: 1.65 },
+        cofins: { cst: '01', pCOFINS: 7.6 },
+        ibsCbs: { cst: '000', cClassTrib: '000001' },
+      },
+    },
+  ],
+  valorTotal: 1100,
+}
+
+// POST /nfe/emitir - substituicao tributaria com MVA de 40% (vNF = 1000 + 100 de IPI + 97,20 de ST)
+export const EXEMPLO_EMITIR_NFE_ST = {
+  ...EXEMPLO_EMITIR_NFE_REGIME_NORMAL,
+  itens: [
+    {
+      ...EXEMPLO_EMITIR_NFE_REGIME_NORMAL.itens[0], cfop: '5401', cest: '2100100',
+      impostos: { ...EXEMPLO_EMITIR_NFE_REGIME_NORMAL.itens[0].impostos, icms: { cst: '10', pICMS: 18, pMVAST: 40, pICMSST: 18 } },
+    },
+  ],
+  valorTotal: 1197.2,
+}
+
+// POST /nfe/emitir - venda de SP para consumidor final do RJ, com DIFAL (12% x 20%) e FCP de 2%
+export const EXEMPLO_EMITIR_NFE_DIFAL = {
+  ...EXEMPLO_EMITIR_NFE_REGIME_NORMAL,
+  destinatario: { ...EXEMPLO_EMITIR_NFE.destinatario, endereco: { ...EXEMPLO_EMITIR_NFE.destinatario.endereco, uf: 'RJ', codMunicipio: '3304557', municipio: 'RIO DE JANEIRO' } },
+  indFinal: '1',
+  itens: [
+    {
+      codigo: 'P100', descricao: 'NOTEBOOK DE TREINAMENTO', ncm: '84714900', cfop: '6108', unidade: 'UN', quantidade: 10, valorUnitario: 100,
+      impostos: {
+        icms: { cst: '00', pICMS: 12 },
+        icmsUfDest: { pICMSUFDest: 20, pFCPUFDest: 2 },
+        pis: { cst: '01', pPIS: 1.65 },
+        cofins: { cst: '01', pCOFINS: 7.6 },
+        ibsCbs: { cst: '000', cClassTrib: '000001' },
+      },
+    },
+  ],
+  valorTotal: 1000,
+}
+
+// POST /nfe/carta-correcao
+export const EXEMPLO_CARTA_CORRECAO_NFE = { chaveAcesso: CHAVE_EXEMPLO, correcao: 'Onde se le RUA B, 20, leia-se RUA B, 200' }
+
+// POST /nfe/comprovante-entrega
+export const EXEMPLO_COMPROVANTE_ENTREGA_NFE = {
+  chaveAcesso: CHAVE_EXEMPLO,
+  recebedor: { nome: 'MARIA EXEMPLO', documento: '123456789' },
+  imagemBase64: 'aW1hZ2VtIGRvIGNvbXByb3ZhbnRl',
+  latitude: -23.55052,
+  longitude: -46.633308,
+}
+
+// POST /nfe/comprovante-entrega/cancelar - protocoloEvento e o protocolo devolvido no registro
+export const EXEMPLO_CANCELAR_COMPROVANTE_NFE = { chaveAcesso: CHAVE_EXEMPLO, protocoloEvento: '135000000000001' }
+
+// POST /nfce/emitir - consumidor nao identificado, em dinheiro com troco
+export const EXEMPLO_EMITIR_NFCE = {
+  emitente: EXEMPLO_EMITIR_NFE.emitente,
+  itens: [
+    { codigo: 'A1', descricao: 'CAFE TORRADO 500G', ncm: '09012100', cfop: '5102', unidade: 'UN', quantidade: 2, valorUnitario: 18.9 },
+    { codigo: 'B2', descricao: 'PAO FRANCES', ncm: '19059090', cfop: '5102', unidade: 'KG', quantidade: 0.35, valorUnitario: 20 },
+  ],
+  valorTotal: 44.8,
+  pagamentos: [{ meio: '01', valor: 50 }],
+  troco: 5.2,
+}
+
+// POST /nfce/emitir - consumidor so com CPF, cartao integrado (TEF) e PIX
+export const EXEMPLO_EMITIR_NFCE_CARTAO = {
+  ...EXEMPLO_EMITIR_NFCE,
+  destinatario: { documento: '52998224725' },
+  pagamentos: [
+    { meio: '03', valor: 24.8, cartao: { integracao: '1', cnpj: '11444777000161', bandeira: '01', autorizacao: 'A1B2C3' } },
+    { meio: '17', valor: 20, cartao: { integracao: '2' } },
+  ],
+  troco: undefined,
+}
+
+// POST /nfce/cancelar - ate 30 minutos depois da autorizacao
+export const EXEMPLO_CANCELAR_NFCE = { chaveAcesso: chaveDeExemplo('65'), justificativa: 'Cliente desistiu da compra' }
+
 // ── CT-e ──
 export const EXEMPLO_EMITIR_CTE = {
   emitente: {

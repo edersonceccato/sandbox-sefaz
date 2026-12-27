@@ -1,9 +1,10 @@
 // ─────────────────────────────────────────────
-// Service da NF-e (modelo 55).
+// Service da NF-e (modelo 55), com o fluxo comum que a NFC-e (modelo 65) reaproveita.
 // Rejeicoes reais (MOC 7.0 Anexo I + NT 2025.002), geracao de chave,
 // XML fiel (nfeProc) + DANFE (pdfmake), gravacao e cancelamento (24h).
 // ─────────────────────────────────────────────
 
+import { DocumentoEvento } from '@prisma/client'
 import { umPorVez } from '../../shared/motor/fila'
 import { CATALOGO_NFE, CODIGOS_NFE } from '../../catalogos/nfe'
 import { CFOPS_DEVOLUCAO, CFOPS_NFE } from '../../catalogos/nfe-cfop'
@@ -18,41 +19,80 @@ import { ieValida } from '../../shared/utils/inscricao-estadual'
 import { chaveAcessoValida, gerarChaveComPartes, gerarProtocolo } from '../../shared/utils/chave-acesso'
 import { resolverNumeroDocumento } from '../../shared/repositorio/contadores.repository'
 import { CODIGO_UF, codigoUfPorSigla } from '../../shared/utils/uf'
-import { dataHoraSefaz } from '../../shared/xml/base-xml'
-import { montarXmlNfe, montarXmlEventoCancelamentoNfe, DadosNfeXml, ItemNfe } from '../../shared/xml/nfe.xml'
+import { dataHoraSefaz, dataIso } from '../../shared/xml/base-xml'
+import { montarXmlNfe, montarXmlEventoNfe, detalheCancelamento, indIEDest, DadosNfeXml, ItemNfe, PagamentoXml } from '../../shared/xml/nfe.xml'
 import { gerarDanfe } from '../../shared/pdf/danfe.pdf'
 import { DadosParticipante, participanteParaXml } from '../../shared/schemas/comuns'
 import { DadosEmitirNfe, DadosCancelarNfe } from './nfe.schemas'
+import { arred, calcularImpostos, ContextoFiscal, exigirImpostos, regraImpostosItem, regraTotais, somarTotais, Totais } from './nfe.impostos'
 import { nfeRepo } from './nfe.repository'
+import { eventosRepo } from '../../shared/repositorio/eventos.repository'
 
 const UFS_IBGE = Object.values(CODIGO_UF)
 // UFs que nao aceitam destinatario "contribuinte ISENTO de IE" (regra E16a-30).
 const UFS_SEM_ISENTO = ['AM', 'BA', 'CE', 'GO', 'MG', 'MS', 'MT', 'PA', 'PE', 'RN', 'SE', 'SP']
+// CFOP aceitos na NFC-e (regra I08-150).
+const CFOPS_NFCE = ['5101', '5102', '5103', '5104', '5115', '5405', '5656', '5667']
 // CFOP que dispensam a referencia na devolucao (excecao da regra 321).
 const DEVOLUCAO_SEM_REFERENCIA = ['1201', '1202', '1410', '1411', '5921', '6921']
 
-// Arredonda para 2 casas sem o erro binario do JS (1.005 -> 1.01).
-function arred(v: number): number {
-  return Math.round(Number((v * 100).toPrecision(15))) / 100
+// Nota de qualquer um dos dois modelos: na NFC-e o destinatario e opcional e ha pagamento.
+type DestinatarioNota = Omit<DadosParticipante, 'nome'> & { nome?: string }
+export interface DadosNota extends Omit<DadosEmitirNfe, 'destinatario'> {
+  destinatario?: DestinatarioNota
+  pagamentos?: PagamentoXml[]
+  troco?: number
+  indPres?: string
 }
 
-const uf = (p: DadosParticipante) => (p.endereco?.uf ?? '').toUpperCase()
+// O que muda de um modelo para o outro.
+export interface PerfilNota {
+  modelo: '55' | '65'
+  tipo: 'NFE' | 'NFCE'
+  // Regras so deste modelo: as da identificacao (grupo B) e as do total e do pagamento (W e YA).
+  regraOperacao?: () => string | null
+  regraPagamento?: (totais: Totais) => string | null
+  gerarPdf: (d: DadosNfeXml) => Promise<string>
+  qrCode?: (chave: string) => DadosNfeXml['qrCode']
+}
+const PERFIL_NFE: PerfilNota = { modelo: '55', tipo: 'NFE', gerarPdf: gerarDanfe }
+
+const uf = (p?: Pick<DadosParticipante, 'endereco'>) => (p?.endereco?.uf ?? '').toUpperCase()
 const isento = (ie?: string) => (ie ?? '').trim().toUpperCase() === 'ISENTO'
 
 // idDest: 1=interna 2=interestadual (informado ou pela UF das partes).
-function destinoOperacao(dados: DadosEmitirNfe): '1' | '2' {
+function destinoOperacao(dados: DadosNota): '1' | '2' {
   return dados.idDest ?? (uf(dados.destinatario) && uf(dados.destinatario) !== uf(dados.emitente) ? '2' : '1')
 }
 
-// Completa os itens (codigo, CFOP, unidade, valores). E a UNICA fonte dos
+type ItemPayload = NonNullable<DadosNota['itens']>[number]
+
+function contextoFiscal(dados: DadosNota, modelo: PerfilNota['modelo']): ContextoFiscal {
+  return {
+    modelo,
+    crt: dados.emitente.crt,
+    finNFe: dados.finNFe,
+    tpNF: dados.tpNF,
+    idDest: destinoOperacao(dados),
+    indFinal: dados.indFinal,
+    indIEDest: indIEDest(dados.destinatario?.ie),
+    ufEmit: uf(dados.emitente),
+    ufDest: uf(dados.destinatario),
+    data: dataIso(new Date()),
+    chaveReferenciada: limparDocumento(dados.chaveReferenciada ?? ''),
+  }
+}
+
+// Completa os itens (codigo, CFOP, unidade, valores, impostos). E a UNICA fonte dos
 // valores usados na validacao, no XML e no DANFE.
-export function completarItens(dados: DadosEmitirNfe): ItemNfe[] {
+export function completarItens(dados: DadosNota, modelo: PerfilNota['modelo'] = '55'): ItemNfe[] {
   const itens = dados.itens?.length ? dados.itens : [{ descricao: 'ITEM DE TREINAMENTO', valorTotal: dados.valorTotal }]
+  const ctx = contextoFiscal(dados, modelo)
   const grupo = (dados.tpNF === '0' ? 1 : 5) + (destinoOperacao(dados) === '2' ? 1 : 0)
-  return itens.map((item: NonNullable<DadosEmitirNfe['itens']>[number], i) => {
+  return itens.map((item: Partial<ItemPayload> & { descricao: string }, i) => {
     const quantidade = Number((item.quantidade ?? 1).toFixed(4))
     const valorTotal = arred(item.valorTotal ?? (item.valorUnitario ?? 0) * quantidade)
-    return {
+    const base = {
       codigo: item.codigo ?? String(i + 1),
       descricao: item.descricao,
       // 00000000 = item sem classificacao possivel na tabela (regra 777, observacao 3).
@@ -62,29 +102,43 @@ export function completarItens(dados: DadosEmitirNfe): ItemNfe[] {
       quantidade,
       valorUnitario: item.valorUnitario ?? (quantidade ? valorTotal / quantidade : 0),
       valorTotal,
+      origem: item.origem ?? '0',
+      cest: item.cest,
+      frete: arred(item.frete ?? 0),
+      seguro: arred(item.seguro ?? 0),
+      desconto: arred(item.desconto ?? 0),
+      outrasDespesas: arred(item.outrasDespesas ?? 0),
     }
+    exigirImpostos(ctx, item.impostos, i)
+    return { ...base, ...calcularImpostos(ctx, base, item.impostos) }
   })
 }
 
 // Campos que o schema XML exige e nao tem cStat proprio: erro 400 dizendo qual e.
-function exigirLeiaute(dados: DadosEmitirNfe): void {
+function exigirLeiaute(dados: DadosNota, modelo: PerfilNota['modelo']): void {
   const falha = (campo: string, regra: string) => {
     throw new BadRequest(`${campo}: ${regra} (schema XML da NF-e 4.00)`)
   }
   for (const papel of ['emitente', 'destinatario'] as const) {
     const p = dados[papel]
+    if (!p) continue
     const e = p.endereco ?? {}
-    const obrigatorios: Array<[string, string | undefined, number]> = [
-      ['endereco.logradouro', e.logradouro, 2],
-      ['endereco.numero', e.numero, 1],
-      ['endereco.bairro', e.bairro, 2],
-      ['endereco.municipio', e.municipio, 2],
-    ]
-    for (const [campo, v, min] of [['nome', p.nome, 2] as [string, string, number], ...obrigatorios]) {
+    // Na NFC-e, nome e endereco do consumidor podem faltar.
+    const [semNome, semEndereco] = modelo === '65' && papel === 'destinatario' ? [!p.nome, !p.endereco] : [false, false]
+    const obrigatorios: Array<[string, string | undefined, number]> = semEndereco
+      ? []
+      : [
+          ['endereco.logradouro', e.logradouro, 2],
+          ['endereco.numero', e.numero, 1],
+          ['endereco.bairro', e.bairro, 2],
+          ['endereco.municipio', e.municipio, 2],
+        ]
+    if (!semNome) obrigatorios.push(['nome', p.nome, 2])
+    for (const [campo, v, min] of obrigatorios) {
       const tamanho = (v ?? '').trim().length
       if (tamanho < min || tamanho > 60) falha(`${papel}.${campo}`, `obrigatorio, de ${min} a 60 caracteres`)
     }
-    if (!e.codMunicipio) falha(`${papel}.endereco.codMunicipio`, 'obrigatorio (codigo IBGE)')
+    if (!semEndereco && !e.codMunicipio) falha(`${papel}.endereco.codMunicipio`, 'obrigatorio (codigo IBGE)')
     if ((p.fantasia ?? '').length > 60) falha(`${papel}.fantasia`, 'ate 60 caracteres')
     if ((e.complemento ?? '').length > 60) falha(`${papel}.endereco.complemento`, 'ate 60 caracteres')
     if ((papel === 'emitente' || e.cep) && somenteDigitos(e.cep ?? '').length !== 8) falha(`${papel}.endereco.cep`, 'deve ter 8 digitos')
@@ -92,12 +146,12 @@ function exigirLeiaute(dados: DadosEmitirNfe): void {
     if (fone && !/^\d{6,14}$/.test(somenteDigitos(fone))) falha(`${papel}.fone`, 'deve ter de 6 a 14 digitos')
   }
   // O XML da NF-e so aceita caracteres ate o U+00FF (sem travessao longo, aspas curvas, emoji...).
-  const invalido = JSON.stringify([dados.emitente, dados.destinatario, dados.itens, dados.naturezaOperacao, dados.informacoesComplementares]).match(/[^\u0000-\u00ff]/u)
+  const invalido = JSON.stringify([dados.emitente, dados.destinatario, dados.itens, dados.naturezaOperacao, dados.informacoesComplementares, dados.pagamentos]).match(/[^\u0000-\u00ff]/u)
   if (invalido) falha(`caractere "${invalido[0]}"`, 'nao permitido no XML')
 }
 
 // CNPJ/CPF, serie, municipio e IE do emitente (grupos B26 e C).
-function regraEmitente(dados: DadosEmitirNfe): string | null {
+function regraEmitente(dados: DadosNota): string | null {
   const { emitente } = dados
   const doc = limparDocumento(emitente.documento)
   const serie = Number(dados.serie)
@@ -117,12 +171,19 @@ function regraEmitente(dados: DadosEmitirNfe): string | null {
 }
 
 // CNPJ/CPF, nome, endereco, municipio e IE do destinatario (grupo E).
-function regraDestinatario(dados: DadosEmitirNfe): string | null {
+function regraDestinatario(dados: DadosNota, modelo: PerfilNota['modelo']): string | null {
   const { emitente, destinatario } = dados
+  if (!destinatario) return null // consumidor nao identificado (NFC-e)
   const doc = limparDocumento(destinatario.documento)
   if (doc.length === 11 ? !cpfValido(doc) : !cnpjValido(doc)) return doc.length === 11 ? '237' : '208'
-  if (!destinatario.nome.trim()) return '724'
-  if (!destinatario.endereco || !uf(destinatario)) return '726'
+  if (modelo === '55') {
+    if (!destinatario.nome?.trim()) return '724'
+    if (!destinatario.endereco || !uf(destinatario)) return '726'
+  } else {
+    if (doc.length === 14 && doc === limparDocumento(emitente.documento)) return '220'
+    if (destinatario.ie) return '789'
+  }
+  if (!destinatario.endereco) return null
   if (uf(destinatario) === 'EX') return '720' // o sandbox nao tem idEstrangeiro
   if (destinatario.endereco.codMunicipio) {
     if (!municipioIbgeValido(destinatario.endereco.codMunicipio, UFS_IBGE)) return '274'
@@ -132,12 +193,14 @@ function regraDestinatario(dados: DadosEmitirNfe): string | null {
   if (interestadual && uf(destinatario) === uf(emitente) && doc !== limparDocumento(emitente.documento)) return '772'
   if (interestadual && isento(destinatario.ie) && UFS_SEM_ISENTO.includes(uf(destinatario))) return '805'
   if (destinatario.ie && !ieValida(destinatario.ie, uf(destinatario))) return '210'
+  if (modelo === '55' && dados.tpNF === '1' && dados.indFinal !== '1' && indIEDest(destinatario.ie) === '9') return '696'
   return null
 }
 
 // Itens (grupo I). Devolve o codigo e o item, que vai no [nItem: n] da mensagem oficial.
-function regraItens(dados: DadosEmitirNfe, itens: ItemNfe[]): { cstat: string; nItem: number } | null {
+function regraItens(dados: DadosNota, itens: ItemNfe[], modelo: PerfilNota['modelo']): { cstat: string; nItem: number } | null {
   const idDest = destinoOperacao(dados)
+  const ctx = contextoFiscal(dados, modelo)
   for (const [i, item] of itens.entries()) {
     const erro = (cstat: string) => ({ cstat, nItem: i + 1 })
     const { ncm, cfop } = item
@@ -153,6 +216,11 @@ function regraItens(dados: DadosEmitirNfe, itens: ItemNfe[]): { cstat: string; n
     if ('26'.includes(cfop[0]) && idDest !== '2') return erro('732')
     if ('15'.includes(cfop[0]) && idDest !== '1') return erro('733')
 
+    if (modelo === '65') {
+      if (cfop === '5933') return erro('374') // servico exige o grupo do ISSQN, que o sandbox nao tem
+      if (!CFOPS_NFCE.includes(cfop)) return erro('725')
+    }
+
     const devolucao = CFOPS_DEVOLUCAO.has(cfop)
     const excecao = ['1949', '2949'].includes(cfop) || (['5949', '6949'].includes(cfop) && ncm === '27112100')
     if (dados.finNFe === '4' && !devolucao && !excecao) return erro('327')
@@ -161,12 +229,16 @@ function regraItens(dados: DadosEmitirNfe, itens: ItemNfe[]): { cstat: string; n
 
     // Tolerancia de 1 centavo; a folga extra cobre so o erro binario da subtracao.
     if (dados.finNFe === '1' && Math.abs(arred(item.valorUnitario * item.quantidade) - item.valorTotal) > 0.0101) return erro('629')
+    if (item.desconto > item.valorTotal) return erro('483')
+
+    const imposto = regraImpostosItem(ctx, item)
+    if (imposto) return erro(imposto)
   }
   return null
 }
 
 // Documento referenciado (grupos B25 e BA) - formato da chave e situacao na base.
-async function regraReferencia(dados: DadosEmitirNfe, itens: ItemNfe[]): Promise<string | null> {
+async function regraReferencia(dados: DadosNota, itens: ItemNfe[]): Promise<string | null> {
   const chave = limparDocumento(dados.chaveReferenciada ?? '')
   if (!chave) {
     if (dados.finNFe === '2') return '254'
@@ -190,8 +262,7 @@ async function regraReferencia(dados: DadosEmitirNfe, itens: ItemNfe[]): Promise
     if (autor !== limparDocumento(dados.emitente.documento)) return '269'
     if (!mesmaUf) return '678'
   }
-  // A base do sandbox so tem NF-e (modelo 55).
-  if (chave.slice(20, 22) !== '55') return null
+  if (chave.slice(20, 22) === '59') return null // CF-e SAT: nao existe na base do sandbox
   const original = await documentosRepo.buscarPorChave(chave)
   if (!original) return mesmaUf ? '267' : null
   if (dados.finNFe === '2') {
@@ -204,53 +275,64 @@ async function regraReferencia(dados: DadosEmitirNfe, itens: ItemNfe[]): Promise
 }
 
 // Devolve a rejeicao oficial da primeira regra violada (ou null).
-async function validarNfe(dados: DadosEmitirNfe): Promise<Codigo | null> {
-  const itens = completarItens(dados)
-  const cabecalho = regraEmitente(dados) ?? regraDestinatario(dados)
+async function validarNota(dados: DadosNota, perfil: PerfilNota): Promise<Codigo | null> {
+  const { modelo, tipo } = perfil
+  const itens = completarItens(dados, modelo)
+  const cabecalho = perfil.regraOperacao?.() ?? regraEmitente(dados) ?? regraDestinatario(dados, modelo)
   if (cabecalho) return CATALOGO_NFE[cabecalho]
-  exigirLeiaute(dados)
+  exigirLeiaute(dados, modelo)
 
   const referencia = await regraReferencia(dados, itens)
   if (referencia) return CATALOGO_NFE[referencia]
 
-  const item = regraItens(dados, itens)
+  const item = regraItens(dados, itens, modelo)
   if (item) {
     const codigo = CATALOGO_NFE[item.cstat]
     return { ...codigo, mensagem: `${codigo.mensagem} [nItem: ${item.nItem}]` }
   }
 
+  const totais = somarTotais(itens, dataIso(new Date()))
+  const total = regraTotais(dados.totais, totais)
+  if (total) return CATALOGO_NFE[total]
   // Tolerancia de R$ 0,50 no total (observacao da regra W16-10).
-  const soma = itens.reduce((s, i) => s + i.valorTotal, 0)
-  if (Math.abs(arred(soma) - arred(dados.valorTotal)) > 0.5001) return CATALOGO_NFE['610']
+  if (Math.abs(totais.vNF - arred(dados.valorTotal)) > 0.5001) return CATALOGO_NFE['610']
+
+  const pagamento = perfil.regraPagamento?.(totais)
+  if (pagamento) return CATALOGO_NFE[pagamento]
 
   if (dados.numero) {
-    const existente = await documentosRepo.buscarPorNumero('NFE', limparDocumento(dados.emitente.documento), String(Number(dados.serie)), String(Number(dados.numero)))
+    const existente = await documentosRepo.buscarPorNumero(tipo, limparDocumento(dados.emitente.documento), String(Number(dados.serie)), String(Number(dados.numero)))
     if (existente) return CATALOGO_NFE[existente.status === 'CANCELADO' ? '218' : '204']
   }
   return null
 }
 
-export async function emitirNfe(dados: DadosEmitirNfe): Promise<RespostaEmissao> {
-  return umPorVez(`NFE|${limparDocumento(dados.emitente.documento)}`, () => processarNfe(dados))
+export const emitirNfe = (dados: DadosEmitirNfe) => emitirNota(dados, PERFIL_NFE)
+
+export async function emitirNota(dados: DadosNota, perfil: PerfilNota): Promise<RespostaEmissao> {
+  return umPorVez(`${perfil.tipo}|${limparDocumento(dados.emitente.documento)}`, () => processarNota(dados, perfil))
 }
 
-async function processarNfe(dados: DadosEmitirNfe): Promise<RespostaEmissao> {
+async function processarNota(dados: DadosNota, perfil: PerfilNota): Promise<RespostaEmissao> {
+  const { modelo, tipo } = perfil
   return processarEmissao({
     catalogo: CATALOGO_NFE,
     simular: dados._simular,
     codigoSucessoPadrao: CODIGOS_NFE.AUTORIZADO,
-    validar: () => validarNfe(dados),
+    validar: () => validarNota(dados, perfil),
     persistir: async (cstat, codigo) => {
       const cUF = codigoUfPorSigla(dados.emitente.endereco?.uf)
       const emitDoc = limparDocumento(dados.emitente.documento)
       const serie = String(Number(dados.serie))
-      const numero = await resolverNumeroDocumento(`NFE|${serie}|${emitDoc}`, dados.numero)
+      const numero = await resolverNumeroDocumento(`${tipo}|${serie}|${emitDoc}`, dados.numero)
       if (numero.length > 9) throw new BadRequest(`Numeracao da serie ${serie} esgotada (999999999): use outra serie`)
-      const { chave, cDV, cCod } = gerarChaveComPartes({ cUF, cnpj: emitDoc, modelo: '55', serie, numero })
+      const { chave, cDV, cCod } = gerarChaveComPartes({ cUF, cnpj: emitDoc, modelo, serie, numero })
       const protocolo = gerarProtocolo()
       const dhEmi = new Date()
+      const itens = completarItens(dados, modelo)
 
       const dadosNfe: DadosNfeXml = {
+        modelo,
         chave,
         cUF,
         cNF: cCod,
@@ -262,12 +344,18 @@ async function processarNfe(dados: DadosEmitirNfe): Promise<RespostaEmissao> {
         tpNF: dados.tpNF,
         idDest: destinoOperacao(dados),
         dhEmi: dataHoraSefaz(dhEmi),
-        // ponytail: emitente sempre Simples Nacional (CRT 1), coerente com o CSOSN 102 dos itens;
-        // regime normal (CRT 3) precisa de ICMS/IPI/ST e do grupo IBS/CBS no payload.
-        emit: { ...participanteParaXml(dados.emitente)!, crt: '1' },
-        dest: participanteParaXml(dados.destinatario)!,
-        itens: completarItens(dados),
+        indFinal: dados.indFinal,
+        indPres: dados.indPres ?? '1',
+        modFrete: dados.modalidadeFrete ?? (itens.some((i) => i.frete) ? '0' : '9'),
+        emit: { ...participanteParaXml(dados.emitente)!, crt: dados.emitente.crt },
+        // O nome so falta na NFC-e, e o XML omite a tag vazia.
+        dest: participanteParaXml(dados.destinatario as DadosParticipante | undefined),
+        itens,
+        totais: somarTotais(itens, dataIso(dhEmi)),
         valorTotal: arred(dados.valorTotal),
+        pagamentos: dados.pagamentos ?? [],
+        troco: dados.troco,
+        qrCode: perfil.qrCode?.(chave),
         chaveReferenciada: limparDocumento(dados.chaveReferenciada ?? '') || undefined,
         infAdic: dados.informacoesComplementares,
         protocolo,
@@ -276,10 +364,10 @@ async function processarNfe(dados: DadosEmitirNfe): Promise<RespostaEmissao> {
         xMotivo: codigo.mensagem,
       }
       const xml = montarXmlNfe(dadosNfe)
-      const pdfBase64 = await gerarDanfe(dadosNfe)
+      const pdfBase64 = await perfil.gerarPdf(dadosNfe)
 
       const documento = await documentosRepo.criar({
-        tipo: 'NFE',
+        tipo,
         chaveAcesso: chave,
         numero,
         serie,
@@ -289,7 +377,7 @@ async function processarNfe(dados: DadosEmitirNfe): Promise<RespostaEmissao> {
         protocolo,
         finNFe: dados.finNFe,
         emitenteCnpj: emitDoc,
-        destinatarioDoc: limparDocumento(dados.destinatario.documento),
+        destinatarioDoc: dados.destinatario && limparDocumento(dados.destinatario.documento),
         valorTotal: dadosNfe.valorTotal,
         xml,
         pdfBase64,
@@ -303,16 +391,30 @@ async function processarNfe(dados: DadosEmitirNfe): Promise<RespostaEmissao> {
 }
 
 // Chave que nao e de uma NF-e da base: DV errado, outro modelo ou inexistente.
-function codigoChaveNaoEncontrada(chave: string): string {
+export function codigoChaveNaoEncontrada(chave: string): string {
   if (!chaveAcessoValida(chave)) return CODIGOS_NFE.CHAVE_DV_INVALIDO
   if (!['55', '65'].includes(chave.slice(20, 22))) return CODIGOS_NFE.CHAVE_MODELO_INVALIDO
   return CODIGOS_NFE.CHAVE_INEXISTENTE
 }
 
+// Eventos de comprovante de entrega (NT 2021.001) e o cancelamento deles.
+export const ENTREGA = '110130'
+export const CANC_ENTREGA = '110131'
+
+// Comprovantes de entrega que nao tem o 110131 correspondente.
+export function comprovantesAtivos(eventos: DocumentoEvento[]): DocumentoEvento[] {
+  const cancelados = eventos.filter((e) => e.tpEvento === CANC_ENTREGA).map((e) => somenteDigitos((e.dados as { protocoloEvento?: string })?.protocoloEvento ?? ''))
+  return eventos.filter((e) => e.tpEvento === ENTREGA && !cancelados.includes(e.protocolo ?? ''))
+}
+
 export async function cancelarNfe(dados: DadosCancelarNfe): Promise<RespostaCancelamento> {
+  return cancelarNota(dados, 'NFE', ambiente.PRAZO_CANCELAMENTO_NFE_HORAS)
+}
+
+export async function cancelarNota(dados: DadosCancelarNfe, tipo: PerfilNota['tipo'], prazoHoras: number): Promise<RespostaCancelamento> {
   const chaveAcesso = limparDocumento(dados.chaveAcesso)
   return processarCancelamento({
-    tipo: 'NFE',
+    tipo,
     catalogo: CATALOGO_NFE,
     chaveAcesso,
     justificativa: dados.justificativa,
@@ -322,20 +424,24 @@ export async function cancelarNfe(dados: DadosCancelarNfe): Promise<RespostaCanc
     codigoJaCancelado: CODIGOS_NFE.JA_CANCELADA,
     codigoPrazoExcedido: CODIGOS_NFE.PRAZO_CANCELAMENTO_EXCEDIDO,
     codigoJustificativaObrigatoria: CODIGOS_NFE.JUSTIFICATIVA_OBRIGATORIA,
-    prazoHoras: ambiente.PRAZO_CANCELAMENTO_NFE_HORAS,
-    verificacaoExtra: async () => ((await nfeRepo.buscarTransporte(chaveAcesso)) ? CATALOGO_NFE[CODIGOS_NFE.COM_CTE_OU_MDFE] : null),
-    gerarEventoXml: (nfe, protocolo, dhEvento) => {
+    prazoHoras,
+    verificacaoExtra: async (nota) => {
+      if (comprovantesAtivos(await eventosRepo.listar(nota.id)).length) return CATALOGO_NFE[CODIGOS_NFE.COM_COMPROVANTE_ENTREGA]
+      return (await nfeRepo.buscarTransporte(chaveAcesso)) ? CATALOGO_NFE[CODIGOS_NFE.COM_CTE_OU_MDFE] : null
+    },
+    gerarEventoXml: (nota, protocolo, dhEvento) => {
       // Fora do prazo aceito pela UF (_simular 151/155), o evento volta 155; no prazo, 135.
       const cstat = ['151', '155'].includes(String(dados._simular)) ? '155' : '135'
-      return montarXmlEventoCancelamentoNfe({
-        chave: nfe.chaveAcesso!,
-        cOrgao: nfe.chaveAcesso!.slice(0, 2),
-        autor: nfe.emitenteCnpj ?? '',
+      return montarXmlEventoNfe({
+        tpEvento: '110111',
+        descEvento: 'Cancelamento',
+        // So falta justificativa quando o sucesso foi forcado via _simular (xJust exige 15 caracteres).
+        detalhe: detalheCancelamento(nota.protocolo ?? '', dados.justificativa?.trim() || 'Cancelamento simulado em ambiente de treinamento'),
+        chave: nota.chaveAcesso!,
+        cOrgao: nota.chaveAcesso!.slice(0, 2),
+        autor: nota.emitenteCnpj ?? '',
         dhEvento: dataHoraSefaz(dhEvento),
-        nProtCancelado: nfe.protocolo ?? '',
-        // So falta quando o sucesso foi forcado via _simular (xJust exige 15 caracteres).
-        justificativa: dados.justificativa?.trim() || 'Cancelamento simulado em ambiente de treinamento',
-        nProtEvento: protocolo,
+        protocolo,
         cstat,
         xMotivo: CATALOGO_NFE[cstat].mensagem,
       })
