@@ -543,4 +543,4 @@ fiscal ou legal.
 
 ## Licença
 
-[MIT](LICENSE) © 2026 Ederson Arruda Ceccato
+[MIT](LICENSE) © 2026 Ederson Arruda Ceccato ([tradução em português](LICENSE.pt-BR.md))
