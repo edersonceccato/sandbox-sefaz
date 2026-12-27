@@ -6,7 +6,7 @@
 
 import { z } from 'zod'
 import { schemaParticipante } from '../../shared/schemas/comuns'
-import { schemaEmitirNfe } from '../nfe/nfe.schemas'
+import { schemaCancelarNfe, schemaEmitirNfe } from '../nfe/nfe.schemas'
 
 const valor = z.number().nonnegative().max(99999999999)
 
@@ -37,5 +37,17 @@ export const schemaEmitirNfce = schemaEmitirNfe.extend({
     .min(1)
     .max(100),
   troco: valor.optional(),
+  contingencia: z
+    .object({
+      dataHoraEntrada: z.string().datetime({ offset: true }).describe('dhCont: quando a loja entrou em contingencia'),
+      justificativa: z.string().trim().min(15).max(256).describe('xJust da entrada em contingencia'),
+    })
+    .optional()
+    .describe('Emissao em contingencia off-line (tpEmis 9), usada quando a SEFAZ esta fora do ar'),
 })
 export type DadosEmitirNfce = z.infer<typeof schemaEmitirNfce>
+
+export const schemaCancelarSubstituicaoNfce = schemaCancelarNfe.extend({
+  chaveSubstituta: z.string().min(44).describe('Chave da NFC-e emitida em contingencia que ficou no lugar da cancelada'),
+})
+export type DadosCancelarSubstituicaoNfce = z.infer<typeof schemaCancelarSubstituicaoNfce>

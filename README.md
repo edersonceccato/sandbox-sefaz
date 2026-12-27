@@ -57,7 +57,7 @@ O que o pessoal encontra lá:
 | Documento | Emissão | Cancelamento | Regras especiais |
 |-----------|:-------:|:------------:|------------------|
 | **NF-e** (mod. 55) | ✅ | ✅ (24h) | Simples e regime normal (ICMS, ST, DIFAL, IPI, PIS, COFINS, IBS/CBS); carta de correção e comprovante de entrega |
-| **NFC-e** (mod. 65) | ✅ | ✅ (30 min) | QR Code versão 3, bobina de 80 mm, formas de pagamento e troco |
+| **NFC-e** (mod. 65) | ✅ | ✅ (30 min) | QR Code versão 3, bobina de 80 mm, formas de pagamento e troco; contingência off-line e cancelamento por substituição |
 | **CT-e** (mod. 57) | ✅ | ✅ (7 dias) | ~90 regras reais do MOC 4.00 (CFOP, IE, RNTRC, municípios, tomador...); **bloqueio por MDF-e ativo (528)**; CT-e Simplificado; carta de correção, comprovante de entrega e desacordo |
 | **CT-e OS** (mod. 67) | ✅ | ✅ (7 dias) | Transporte de pessoas, de valores e excesso de bagagem |
 | **MDF-e** (mod. 58) | ✅ | ✅ (24h) | **Encerramento (132)** + vínculo com CT-e/NF-e transportados; inclusão de condutor e de NF-e; consulta de não encerrados |
@@ -252,6 +252,7 @@ NFS-e, o número do CIOT ou o código do Vale-Pedágio — todos retornados no c
 | GET | `/nfe/status?uf=SP` | Status do serviço (107; 108 e 109 com `_simular`) |
 | POST | `/nfce/emitir` | Emite NFC-e |
 | POST | `/nfce/cancelar` | Cancela NFC-e (30 minutos) |
+| POST | `/nfce/cancelar-substituicao` | Cancela por substituição (110112, 7 dias) a NFC-e trocada por outra emitida em contingência |
 | GET | `/nfce/status?uf=SP` | Status do serviço |
 | POST | `/cte/emitir` | Emite CT-e (todos os tpCTe/tpServico) |
 | POST | `/cte/simplificado/emitir` | Emite CT-e Simplificado (várias entregas num CT-e só) |
@@ -575,7 +576,7 @@ BASE_URL=http://localhost:3333 npx tsx scripts/testar-nfe.ts
 
 ## O que o sandbox ainda não simula
 
-- Autorização em contingência (EPEC, NFC-e off-line), BP-e e GTV-e.
+- Contingência EPEC e SVC, BP-e e GTV-e. O QR Code da NFC-e off-line leva um hash no lugar da assinatura digital.
 - NF-e: ICMS desonerado e monofásico, MEI (CRT 4) e IBS/CBS fora dos CST 000, 200 e 410.
 - MDF-e: só o modal rodoviário, sem os eventos de pagamento.
 - Regras que dependem de cadastro oficial (IE ativa, razão social, documentos de outros sistemas): use `_simular`.

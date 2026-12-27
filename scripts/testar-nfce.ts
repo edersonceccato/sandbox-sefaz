@@ -6,7 +6,7 @@
 //   BASE_URL=http://localhost:3333 npx tsx scripts/testar-nfce.ts
 //
 // SALVAR_EM=/uma/pasta grava os XML e PDF gerados, para conferir a mao.
-// Obs.: o prazo de 30 minutos (501) so da para provocar por _simular aqui.
+// Obs.: os prazos (501 e a diferenca de 2 horas, 914) so da para provocar por _simular aqui.
 // ─────────────────────────────────────────────
 
 import { writeFileSync } from 'node:fs'
@@ -194,6 +194,52 @@ async function main() {
   await esperar('carta de correcao de NFC-e', { chaveAcesso: identificado.chaveAcesso, correcao: 'Correcao de teste da nota' }, '784', '/nfe/carta-correcao')
   const status = await (await fetch(`${BASE}/nfce/status?uf=PR`)).json() as Payload
   conferir('107  status do servico', status.cstat === '107' && status.cUF === '41', JSON.stringify(status))
+
+  // ── Contingencia off-line e cancelamento por substituicao ──
+  const entrada = (minutos: number) => new Date(Date.now() - minutos * 60000).toISOString()
+  const offline = (alterar: (p: Payload) => void = () => {}, minutos = 10) =>
+    com((p) => { p.contingencia = { dataHoraEntrada: entrada(minutos), justificativa: 'SEFAZ fora do ar no momento da venda' }; alterar(p) })
+  await esperar('contingencia no futuro', offline(undefined, -60), '558')
+  await esperar('contingencia de 31 dias atras', offline(undefined, 31 * 24 * 60), '569')
+  await esperar('contingencia com justificativa curta', offline((p) => (p.contingencia.justificativa = 'curta')), '400')
+  const substituta = await esperar('contingencia off-line', offline(), '100')
+  conferir('xml  tpEmis 9, dhCont e xJust', substituta.chaveAcesso?.[34] === '9' && tag(substituta.xml, 'tpEmis') === '9' && /<dhCont>[^<]+<\/dhCont><xJust>/.test(substituta.xml))
+  conferir('xml  QR Code off-line', /\|3\|2\|\d{2}\|44\.80\|\|\|[A-Za-z0-9+/]{27}=$/.test(tag(substituta.xml, 'qrCode') ?? ''), tag(substituta.xml, 'qrCode'))
+  const comCpf = await esperar('contingencia com CPF', offline((p) => (p.destinatario = { documento: consumidor.documento })), '100')
+  conferir('xml  QR Code off-line com CPF', tag(comCpf.xml, 'qrCode')?.includes(`|44.80|2|${consumidor.documento}|`), tag(comCpf.xml, 'qrCode'))
+
+  const duplicada = (await esperar('nota que ficou sem resposta', EXEMPLO, '100')).chaveAcesso as string
+  const porSubstituicao = (nome: string, chaveSubstituta: string, cstat: string, extra: Payload = {}) =>
+    esperar(nome, { chaveAcesso: duplicada, chaveSubstituta, justificativa: 'Nota emitida em duplicidade', ...extra }, cstat, '/nfce/cancelar-substituicao')
+  const comDv = (chave43: string) => chave43 + calcularDvModulo11(chave43)
+  const outraChave = (inicio: number, trecho: string) => comDv(substituta.chaveAcesso.slice(0, inicio) + trecho + substituta.chaveAcesso.slice(inicio + trecho.length, 43))
+  const invalida = await porSubstituicao('substituta com DV errado', substituta.chaveAcesso.slice(0, 43) + ((Number(substituta.chaveAcesso[43]) + 1) % 10), '910')
+  conferir('910  mensagem com o campo', invalida.mensagem.endsWith('(Dígito)'), invalida.mensagem)
+  await porSubstituicao('substituta de mes 13', outraChave(4, '13'), '910')
+  await porSubstituicao('substituta igual a cancelada', duplicada, '911')
+  await porSubstituicao('substituta de outra UF', outraChave(0, '41'), '911')
+  await porSubstituicao('substituta de outro CNPJ', outraChave(6, '11444777000161'), '911')
+  await porSubstituicao('substituta de modelo 55', outraChave(20, '55'), '911')
+  await porSubstituicao('substituta de dois meses atras', outraChave(2, '2001'), '911')
+  await porSubstituicao('substituta inexistente', outraChave(25, '999999997'), '912')
+  const outra = async (nome: string, alterar: (p: Payload) => void) => (await esperar(nome, offline(alterar), '100')).chaveAcesso as string
+  const cancelada = await outra('substituta que sera cancelada', () => {})
+  await cancelar('cancelar a substituta', { chaveAcesso: cancelada, justificativa }, '101')
+  await porSubstituicao('substituta cancelada', cancelada, '913')
+  await porSubstituicao('total diferente', await outra('com total maior', (p) => { p.itens[0].quantidade = 3; p.valorTotal = 63.7; p.pagamentos = [{ meio: '01', valor: 63.7 }]; delete p.troco }), '915')
+  await porSubstituicao('ICMS diferente', await outra('com ICMS destacado', (p) => (p.itens[0].impostos = { icms: { csosn: '900', pICMS: 18 } })), '916')
+  await porSubstituicao('consumidor diferente', comCpf.chaveAcesso, '917')
+  await porSubstituicao('quantidade de itens diferente', await outra('com um item so', (p) => { p.itens = [p.itens[0]]; p.itens[0].valorUnitario = 22.4 }), '918')
+  await porSubstituicao('item diferente', await outra('com outro produto', (p) => (p.itens[1].descricao = 'PAO DE FORMA')), '919')
+  await porSubstituicao('substituta de emissao normal', (await esperar('mesma venda, emissao normal', EXEMPLO, '100')).chaveAcesso, '921')
+  await porSubstituicao('sem justificativa', substituta.chaveAcesso, '493', { justificativa: undefined })
+  await porSubstituicao('nota a cancelar em contingencia', duplicada, '920', { chaveAcesso: substituta.chaveAcesso })
+  await porSubstituicao('fora do prazo (_simular)', substituta.chaveAcesso, '501', { _simular: '501' })
+  await porSubstituicao('cancelamento por substituicao', substituta.chaveAcesso, '101')
+  await porSubstituicao('cancelar de novo por substituicao', substituta.chaveAcesso, '580')
+  const eventoSubst = await (await fetch(`${BASE}/documentos/${duplicada}/evento`)).text()
+  conferir('xml  evento 110112', eventoSubst.includes(`Id="ID110112${duplicada}01"`) && tag(eventoSubst, 'chNFeRef') === substituta.chaveAcesso && tag(eventoSubst, 'tpAutor') === '1')
+  if (process.env.SALVAR_EM) writeFileSync(`${process.env.SALVAR_EM}/nfce-evento-substituicao.xml`, eventoSubst)
 
   console.log(falhas ? `\n${falhas} falha(s) em ${total} verificacoes` : `\nTodas as ${total} verificacoes passaram`)
   process.exit(falhas ? 1 : 0)

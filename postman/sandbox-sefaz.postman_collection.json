@@ -139,6 +139,14 @@
     {
       "key": "ciotFracionado",
       "value": ""
+    },
+    {
+      "key": "chaveNfceDuplicada",
+      "value": ""
+    },
+    {
+      "key": "chaveNfceSubstituta",
+      "value": ""
     }
   ],
   "item": [
@@ -2530,6 +2538,95 @@
               "raw": "{\n  \"chaveAcesso\": \"{{chaveNfce}}\",\n  \"justificativa\": \"Cliente desistiu da compra\"\n}"
             },
             "url": "{{baseUrl}}/nfce/cancelar"
+          }
+        },
+        {
+          "name": "Preparar - emitir NFC-e que ficou sem resposta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.chaveAcesso) pm.collectionVariables.set('chaveNfceDuplicada', j.chaveAcesso);",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"EMPRESA TREINO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA A\",\n      \"numero\": \"10\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\"\n    }\n  },\n  \"itens\": [\n    {\n      \"codigo\": \"A1\",\n      \"descricao\": \"CAFE TORRADO 500G\",\n      \"ncm\": \"09012100\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"UN\",\n      \"quantidade\": 2,\n      \"valorUnitario\": 18.9\n    },\n    {\n      \"codigo\": \"B2\",\n      \"descricao\": \"PAO FRANCES\",\n      \"ncm\": \"19059090\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"KG\",\n      \"quantidade\": 0.35,\n      \"valorUnitario\": 20\n    }\n  ],\n  \"valorTotal\": 44.8,\n  \"pagamentos\": [\n    {\n      \"meio\": \"01\",\n      \"valor\": 50\n    }\n  ],\n  \"troco\": 5.2\n}"
+            },
+            "url": "{{baseUrl}}/nfce/emitir"
+          }
+        },
+        {
+          "name": "Emitir NFC-e em contingencia off-line (100)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.chaveAcesso) pm.collectionVariables.set('chaveNfceSubstituta', j.chaveAcesso);",
+                  "pm.test('cStat 100', () => pm.expect(j.cstat).to.eql('100'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emitente\": {\n    \"documento\": \"{{cnpj}}\",\n    \"ie\": \"123456785004\",\n    \"nome\": \"EMPRESA TREINO LTDA\",\n    \"endereco\": {\n      \"logradouro\": \"RUA A\",\n      \"numero\": \"10\",\n      \"bairro\": \"CENTRO\",\n      \"codMunicipio\": \"3548500\",\n      \"municipio\": \"SANTOS\",\n      \"uf\": \"SP\",\n      \"cep\": \"11013151\"\n    }\n  },\n  \"itens\": [\n    {\n      \"codigo\": \"A1\",\n      \"descricao\": \"CAFE TORRADO 500G\",\n      \"ncm\": \"09012100\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"UN\",\n      \"quantidade\": 2,\n      \"valorUnitario\": 18.9\n    },\n    {\n      \"codigo\": \"B2\",\n      \"descricao\": \"PAO FRANCES\",\n      \"ncm\": \"19059090\",\n      \"cfop\": \"5102\",\n      \"unidade\": \"KG\",\n      \"quantidade\": 0.35,\n      \"valorUnitario\": 20\n    }\n  ],\n  \"valorTotal\": 44.8,\n  \"pagamentos\": [\n    {\n      \"meio\": \"01\",\n      \"valor\": 50\n    }\n  ],\n  \"troco\": 5.2,\n  \"contingencia\": {\n    \"dataHoraEntrada\": \"{{hoje}}\",\n    \"justificativa\": \"SEFAZ fora do ar no momento da venda\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/nfce/emitir"
+          }
+        },
+        {
+          "name": "Cancelar NFC-e por substituicao (101)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 101', () => pm.expect(j.cstat).to.eql('101'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveNfceDuplicada}}\",\n  \"chaveSubstituta\": \"{{chaveNfceSubstituta}}\",\n  \"justificativa\": \"Nota emitida em duplicidade por falta de resposta da SEFAZ\"\n}"
+            },
+            "url": "{{baseUrl}}/nfce/cancelar-substituicao"
           }
         },
         {

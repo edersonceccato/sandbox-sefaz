@@ -13,6 +13,7 @@ import { ambiente } from '../../config/ambiente'
 import { BadRequest } from '../../shared/erros/erros-http'
 import { documentosRepo } from '../../shared/repositorio/documentos.repository'
 import { processarEmissao, RespostaEmissao, RespostaCancelamento } from '../../shared/motor/motor'
+import { DocumentoDoEvento } from '../../shared/motor/evento'
 import { processarCancelamento } from '../../shared/motor/cancelamento'
 import { cnpjValido, cpfValido, municipioIbgeValido, limparDocumento, somenteDigitos } from '../../shared/utils/validadores'
 import { ieValida } from '../../shared/utils/inscricao-estadual'
@@ -20,7 +21,7 @@ import { chaveAcessoValida, gerarChaveComPartes, gerarProtocolo } from '../../sh
 import { resolverNumeroDocumento } from '../../shared/repositorio/contadores.repository'
 import { CODIGO_UF, codigoUfPorSigla } from '../../shared/utils/uf'
 import { dataHoraSefaz, dataIso } from '../../shared/xml/base-xml'
-import { montarXmlNfe, montarXmlEventoNfe, detalheCancelamento, indIEDest, DadosNfeXml, ItemNfe, PagamentoXml } from '../../shared/xml/nfe.xml'
+import { montarXmlNfe, montarXmlEventoNfe, detalheCancelamento, detalheCancelamentoSubstituicao, indIEDest, DadosNfeXml, ItemNfe, PagamentoXml } from '../../shared/xml/nfe.xml'
 import { gerarDanfe } from '../../shared/pdf/danfe.pdf'
 import { DadosParticipante, participanteParaXml } from '../../shared/schemas/comuns'
 import { DadosEmitirNfe, DadosCancelarNfe } from './nfe.schemas'
@@ -43,6 +44,7 @@ export interface DadosNota extends Omit<DadosEmitirNfe, 'destinatario'> {
   pagamentos?: PagamentoXml[]
   troco?: number
   indPres?: string
+  contingencia?: { dataHoraEntrada: string; justificativa: string } // so NFC-e (tpEmis 9)
 }
 
 // O que muda de um modelo para o outro.
@@ -53,7 +55,7 @@ export interface PerfilNota {
   regraOperacao?: () => string | null
   regraPagamento?: (totais: Totais) => string | null
   gerarPdf: (d: DadosNfeXml) => Promise<string>
-  qrCode?: (chave: string) => DadosNfeXml['qrCode']
+  qrCode?: (nota: DadosNfeXml) => DadosNfeXml['qrCode']
 }
 const PERFIL_NFE: PerfilNota = { modelo: '55', tipo: 'NFE', gerarPdf: gerarDanfe }
 
@@ -146,7 +148,7 @@ function exigirLeiaute(dados: DadosNota, modelo: PerfilNota['modelo']): void {
     if (fone && !/^\d{6,14}$/.test(somenteDigitos(fone))) falha(`${papel}.fone`, 'deve ter de 6 a 14 digitos')
   }
   // O XML da NF-e so aceita caracteres ate o U+00FF (sem travessao longo, aspas curvas, emoji...).
-  const invalido = JSON.stringify([dados.emitente, dados.destinatario, dados.itens, dados.naturezaOperacao, dados.informacoesComplementares, dados.pagamentos]).match(/[^\u0000-\u00ff]/u)
+  const invalido = JSON.stringify([dados.emitente, dados.destinatario, dados.itens, dados.naturezaOperacao, dados.informacoesComplementares, dados.pagamentos, dados.contingencia]).match(/[^\u0000-\u00ff]/u)
   if (invalido) falha(`caractere "${invalido[0]}"`, 'nao permitido no XML')
 }
 
@@ -326,7 +328,7 @@ async function processarNota(dados: DadosNota, perfil: PerfilNota): Promise<Resp
       const serie = String(Number(dados.serie))
       const numero = await resolverNumeroDocumento(`${tipo}|${serie}|${emitDoc}`, dados.numero)
       if (numero.length > 9) throw new BadRequest(`Numeracao da serie ${serie} esgotada (999999999): use outra serie`)
-      const { chave, cDV, cCod } = gerarChaveComPartes({ cUF, cnpj: emitDoc, modelo, serie, numero })
+      const { chave, cDV, cCod } = gerarChaveComPartes({ cUF, cnpj: emitDoc, modelo, serie, numero, tpEmis: dados.contingencia ? 9 : 1 })
       const protocolo = gerarProtocolo()
       const dhEmi = new Date()
       const itens = completarItens(dados, modelo)
@@ -355,7 +357,7 @@ async function processarNota(dados: DadosNota, perfil: PerfilNota): Promise<Resp
         valorTotal: arred(dados.valorTotal),
         pagamentos: dados.pagamentos ?? [],
         troco: dados.troco,
-        qrCode: perfil.qrCode?.(chave),
+        contingencia: dados.contingencia && { dhCont: dataHoraSefaz(new Date(dados.contingencia.dataHoraEntrada)), xJust: dados.contingencia.justificativa },
         chaveReferenciada: limparDocumento(dados.chaveReferenciada ?? '') || undefined,
         infAdic: dados.informacoesComplementares,
         protocolo,
@@ -363,6 +365,7 @@ async function processarNota(dados: DadosNota, perfil: PerfilNota): Promise<Resp
         cstat,
         xMotivo: codigo.mensagem,
       }
+      dadosNfe.qrCode = perfil.qrCode?.(dadosNfe)
       const xml = montarXmlNfe(dadosNfe)
       const pdfBase64 = await perfil.gerarPdf(dadosNfe)
 
@@ -411,7 +414,13 @@ export async function cancelarNfe(dados: DadosCancelarNfe): Promise<RespostaCanc
   return cancelarNota(dados, 'NFE', ambiente.PRAZO_CANCELAMENTO_NFE_HORAS)
 }
 
-export async function cancelarNota(dados: DadosCancelarNfe, tipo: PerfilNota['tipo'], prazoHoras: number): Promise<RespostaCancelamento> {
+// Cancelamento por substituicao (110112): so muda o evento e as regras da nota substituta.
+interface OpcoesSubstituicao {
+  chaveSubstituta: string
+  validar: (nota: DocumentoDoEvento) => Promise<Codigo | null>
+}
+
+export async function cancelarNota(dados: DadosCancelarNfe, tipo: PerfilNota['tipo'], prazoHoras: number, substituicao?: OpcoesSubstituicao): Promise<RespostaCancelamento> {
   const chaveAcesso = limparDocumento(dados.chaveAcesso)
   return processarCancelamento({
     tipo,
@@ -421,22 +430,26 @@ export async function cancelarNota(dados: DadosCancelarNfe, tipo: PerfilNota['ti
     simular: dados._simular,
     codigoSucesso: CODIGOS_NFE.CANCELAMENTO_HOMOLOGADO,
     codigoNaoEncontrado: codigoChaveNaoEncontrada(chaveAcesso),
-    codigoJaCancelado: CODIGOS_NFE.JA_CANCELADA,
+    // O 110112 e outro evento: em nota ja cancelada nao ha duplicidade, e sim falta de nota autorizada.
+    codigoJaCancelado: substituicao ? '580' : CODIGOS_NFE.JA_CANCELADA,
     codigoPrazoExcedido: CODIGOS_NFE.PRAZO_CANCELAMENTO_EXCEDIDO,
     codigoJustificativaObrigatoria: CODIGOS_NFE.JUSTIFICATIVA_OBRIGATORIA,
     prazoHoras,
     verificacaoExtra: async (nota) => {
+      if (substituicao) return substituicao.validar(nota)
       if (comprovantesAtivos(await eventosRepo.listar(nota.id)).length) return CATALOGO_NFE[CODIGOS_NFE.COM_COMPROVANTE_ENTREGA]
       return (await nfeRepo.buscarTransporte(chaveAcesso)) ? CATALOGO_NFE[CODIGOS_NFE.COM_CTE_OU_MDFE] : null
     },
     gerarEventoXml: (nota, protocolo, dhEvento) => {
       // Fora do prazo aceito pela UF (_simular 151/155), o evento volta 155; no prazo, 135.
       const cstat = ['151', '155'].includes(String(dados._simular)) ? '155' : '135'
+      const protocoloNota = nota.protocolo ?? ''
+      // So falta justificativa quando o sucesso foi forcado via _simular (xJust exige 15 caracteres).
+      const justificativa = dados.justificativa?.trim() || 'Cancelamento simulado em ambiente de treinamento'
       return montarXmlEventoNfe({
-        tpEvento: '110111',
-        descEvento: 'Cancelamento',
-        // So falta justificativa quando o sucesso foi forcado via _simular (xJust exige 15 caracteres).
-        detalhe: detalheCancelamento(nota.protocolo ?? '', dados.justificativa?.trim() || 'Cancelamento simulado em ambiente de treinamento'),
+        ...(substituicao
+          ? { tpEvento: '110112', descEvento: 'Cancelamento por substituicao', detalhe: detalheCancelamentoSubstituicao(chaveAcesso.slice(0, 2), protocoloNota, justificativa, substituicao.chaveSubstituta) }
+          : { tpEvento: '110111', descEvento: 'Cancelamento', detalhe: detalheCancelamento(protocoloNota, justificativa) }),
         chave: nota.chaveAcesso!,
         cOrgao: nota.chaveAcesso!.slice(0, 2),
         autor: nota.emitenteCnpj ?? '',

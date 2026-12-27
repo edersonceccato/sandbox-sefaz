@@ -52,6 +52,7 @@ export interface DadosNfeXml {
   valorTotal: number
   pagamentos: PagamentoXml[] // vazio = sem pagamento (tPag 90)
   troco?: number
+  contingencia?: { dhCont: string; xJust: string } // NFC-e off-line (tpEmis 9)
   qrCode?: { url: string; urlChave: string } // NFC-e: leiaute 3 do QR Code (NT 2025.001)
   chaveReferenciada?: string
   infAdic?: string
@@ -243,7 +244,7 @@ export function montarXmlNfe(d: DadosNfeXml): string {
     t('idDest', d.idDest) +
     t('cMunFG', digitos(d.emit.endereco?.codMunicipio)) +
     t('tpImp', d.modelo === '65' ? '4' : '1') +
-    t('tpEmis', '1') +
+    t('tpEmis', d.contingencia ? '9' : '1') +
     t('cDV', d.cDV ?? '0') +
     t('tpAmb', '2') +
     t('finNFe', d.finNFe) +
@@ -252,6 +253,8 @@ export function montarXmlNfe(d: DadosNfeXml): string {
     t('indPres', d.finNFe === '2' || d.finNFe === '3' ? '0' : d.indPres) +
     t('procEmi', '0') +
     t('verProc', 'SANDBOX-1.0') +
+    t('dhCont', d.contingencia?.dhCont) +
+    t('xJust', texto(d.contingencia?.xJust)) +
     // NF referenciada (obrigatoria na complementar finNFe=2)
     (d.chaveReferenciada ? bloco('NFref', t('refNFe', d.chaveReferenciada)) : '')
 
@@ -338,7 +341,7 @@ export function montarXmlNfe(d: DadosNfeXml): string {
 
 // ── Eventos da NF-e e da NFC-e (procEventoNFe) ──
 export function montarXmlEventoNfe(d: {
-  tpEvento: string // 110110, 110111, 110130, 110131
+  tpEvento: string // 110110, 110111, 110112, 110130, 110131
   nSeqEvento?: number
   descEvento: string // descricao oficial, sem acento
   xEvento?: string // descricao do evento registrado, no retorno
@@ -395,8 +398,8 @@ const COND_USO_CCE =
   'A Carta de Correcao e disciplinada pelo paragrafo 1o-A do art. 7o do Convenio S/N, de 15 de dezembro de 1970 e pode ser utilizada para regularizacao de erro ocorrido na emissao de documento fiscal, desde que o erro nao esteja relacionado com: I - as variaveis que determinam o valor do imposto tais como: base de calculo, aliquota, diferenca de preco, quantidade, valor da operacao ou da prestacao; II - a correcao de dados cadastrais que implique mudanca do remetente ou do destinatario; III - a data de emissao ou de saida.'
 export const detalheCartaCorrecao = (correcao: string) => t('xCorrecao', texto(correcao)) + t('xCondUso', COND_USO_CCE)
 
-// Autor do comprovante de entrega e do cancelamento dele: a empresa emitente (tpAutor 1).
-const autorEntrega = (cUF: string) => t('cOrgaoAutor', cUF) + t('tpAutor', '1') + t('verAplic', 'SANDBOX-TREINAMENTO')
+// Autor do evento: a empresa emitente (tpAutor 1).
+const autorEmitente = (cUF: string) => t('cOrgaoAutor', cUF) + t('tpAutor', '1') + t('verAplic', 'SANDBOX-TREINAMENTO')
 
 export function detalheComprovanteEntrega(d: {
   cUF: string
@@ -409,7 +412,7 @@ export function detalheComprovanteEntrega(d: {
   dhHash: string
 }): string {
   return (
-    autorEntrega(d.cUF) +
+    autorEmitente(d.cUF) +
     t('dhEntrega', d.dhEntrega) +
     t('nDoc', texto(d.documento)) +
     t('xNome', texto(d.nome)) +
@@ -420,7 +423,10 @@ export function detalheComprovanteEntrega(d: {
   )
 }
 
-export const detalheCancelamentoEntrega = (cUF: string, nProtEvento: string) => autorEntrega(cUF) + t('nProtEvento', nProtEvento)
+export const detalheCancelamentoEntrega = (cUF: string, nProtEvento: string) => autorEmitente(cUF) + t('nProtEvento', nProtEvento)
+
+export const detalheCancelamentoSubstituicao = (cUF: string, nProt: string, justificativa: string, chaveSubstituta: string) =>
+  autorEmitente(cUF) + detalheCancelamento(nProt, justificativa) + t('chNFeRef', chaveSubstituta)
 
 // ── Retorno da consulta de status do servico (NFeStatusServico4) ──
 export function montarXmlStatusNfe(d: { cstat: string; xMotivo: string; cUF: string; dhRecbto: string }): string {

@@ -12,6 +12,8 @@
 //      https://github.com/nfephp-org/sped-nfe (storage/cstat.json)
 //    - 459, 460, 821 a 826: NT 2021.001 v1.01 (Comprovante de Entrega da NF-e)
 //      https://dfe-portal.svrs.rs.gov.br/NFE/Documentos
+//    - 921: MOC atualizado, evento 110112, regra 5P31-44
+//      https://moc.sped.fazenda.pr.gov.br/RecepcaoEventoCancelamento.html
 // NAO foram inventados codigos.
 // ─────────────────────────────────────────────
 
@@ -32,6 +34,7 @@ const COMPLEMENTO_NFE: Record<string, string> = {
   '823': 'Rejeição: Data-Hora de Entrega inferior a data de emissão da NF-e',
   '824': 'Rejeição: Data-Hora do Hash do Comprovante de Entrega inferior a data de emissão da NF-e',
   '825': 'Rejeição: Não permitido mais de um Evento deste tipo para a NF-e',
+  '921': 'Rejeição: Tipo de emissão da NF-e substituta deve ser de contingência',
   '826': 'Rejeição: Pedido de Cancelamento para NF-e com evento de registro de Entrega',
 }
 

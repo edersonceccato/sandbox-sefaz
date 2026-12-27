@@ -163,6 +163,19 @@ export const EXEMPLO_EMITIR_NFCE_CARTAO = {
 // POST /nfce/cancelar - ate 30 minutos depois da autorizacao
 export const EXEMPLO_CANCELAR_NFCE = { chaveAcesso: chaveDeExemplo('65'), justificativa: 'Cliente desistiu da compra' }
 
+// POST /nfce/emitir - em contingencia off-line, com a SEFAZ fora do ar
+export const EXEMPLO_EMITIR_NFCE_CONTINGENCIA = {
+  ...EXEMPLO_EMITIR_NFCE,
+  contingencia: { dataHoraEntrada: new Date().toISOString(), justificativa: 'SEFAZ fora do ar no momento da venda' },
+}
+
+// POST /nfce/cancelar-substituicao - a venda ficou com duas notas: cancela a que saiu sem resposta
+export const EXEMPLO_CANCELAR_SUBSTITUICAO_NFCE = {
+  chaveAcesso: chaveDeExemplo('65'),
+  chaveSubstituta: chaveDeExemplo('65'),
+  justificativa: 'Nota emitida em duplicidade por falta de resposta da SEFAZ',
+}
+
 // ── CT-e ──
 export const EXEMPLO_EMITIR_CTE = {
   emitente: {

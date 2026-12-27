@@ -35,6 +35,7 @@ export function gerarDanfeNfce(d: DadosNfeXml): Promise<string> {
     centro(`${enderecoLinha(emit.endereco)} - ${municipioUf(emit.endereco?.municipio, emit.endereco?.uf)}`),
     centro('Documento Auxiliar da Nota Fiscal de Consumidor Eletrônica', { bold: true, margin: [0, 4, 0, 0] }),
     centro('EMITIDA EM AMBIENTE DE TREINAMENTO - SEM VALOR FISCAL', { bold: true, margin: [0, 2, 0, 0] }),
+    ...(d.contingencia ? [centro('EMITIDA EM CONTINGÊNCIA', { bold: true, fontSize: 9, margin: [0, 2, 0, 0] })] : []),
     linha(),
     {
       table: {

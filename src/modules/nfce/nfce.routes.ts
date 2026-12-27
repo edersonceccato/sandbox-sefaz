@@ -2,6 +2,7 @@
 // Rotas da NFC-e (modelo 65).
 //   POST /nfce/emitir     -> emite (autoriza ou rejeita com cStat real)
 //   POST /nfce/cancelar   -> cancela (prazo de 30 minutos)
+//   POST /nfce/cancelar-substituicao -> cancela a nota trocada por outra emitida em contingencia
 //   GET  /nfce/status     -> status do servico (107, 108, 109)
 // ─────────────────────────────────────────────
 
@@ -9,9 +10,9 @@ import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { schemaErro, schemaRespostaCancelamento, schemaRespostaEmissao } from '../../shared/schemas/respostas'
 import { schemaCancelarNfe, schemaConsultaStatusNfe, schemaRespostaStatusNfe } from '../nfe/nfe.schemas'
 import { consultarStatusNfe } from '../nfe/nfe.eventos'
-import { schemaEmitirNfce } from './nfce.schemas'
-import { cancelarNfce, emitirNfce } from './nfce.service'
-import { EXEMPLO_EMITIR_NFCE, EXEMPLO_CANCELAR_NFCE } from '../../docs/exemplos'
+import { schemaCancelarSubstituicaoNfce, schemaEmitirNfce } from './nfce.schemas'
+import { cancelarNfce, cancelarNfcePorSubstituicao, emitirNfce } from './nfce.service'
+import { EXEMPLO_EMITIR_NFCE, EXEMPLO_CANCELAR_NFCE, EXEMPLO_CANCELAR_SUBSTITUICAO_NFCE } from '../../docs/exemplos'
 
 export const rotasNfce: FastifyPluginAsyncZod = async (app) => {
   app.post(
@@ -31,6 +32,9 @@ As regras de emitente, itens, impostos e totais sao as da NF-e (\`POST /nfe/emit
 - CFOP que a NFC-e nao aceita **725**/**374**; CST **766**/**382**/**381**; CSOSN **383**/**386**/**385**; com IPI **742**; com DIFAL **807**
 - Pagamento: duplicata **857**, sem pagamento **899**, outros **436**, cartao ou PIX sem o grupo \`cartao\` **391**, integrado sem CNPJ e
   autorizacao **392**, CNPJ invalido **437**, pago a menos **865**, a mais sem troco **866**, troco errado **869**
+
+\`contingencia\` emite em **contingencia off-line** (\`tpEmis\` 9, com \`dhCont\` e \`xJust\`): entrada no futuro **558**, ha mais de 30 dias **569**.
+O QR Code off-line leva um hash no lugar da assinatura digital, porque o sandbox nao tem certificado.
 
 \`destinatario\` e opcional: sem ele, o cupom sai como consumidor nao identificado.
 
@@ -66,6 +70,31 @@ As regras de emitente, itens, impostos e totais sao as da NF-e (\`POST /nfe/emit
       },
     },
     async (request, reply) => reply.status(200).send(await cancelarNfce(request.body)),
+  )
+
+  app.post(
+    '/nfce/cancelar-substituicao',
+    {
+      schema: {
+        tags: ['NFC-e'],
+        summary: 'Cancelar NFC-e por substituicao (evento 110112)',
+        description: `
+Para quando a NFC-e ficou sem resposta, a loja emitiu outra em **contingencia** para a mesma venda e depois descobriu que a
+primeira tinha sido autorizada. Informe a primeira em \`chaveAcesso\` e a emitida em contingencia em \`chaveSubstituta\`.
+
+**Regras**
+- Prazo de **168 horas** (7 dias) -> **501**. Justificativa de 15 a 255 caracteres -> **493**. NFC-e ja cancelada -> **580**
+- A nota a cancelar precisa ser de emissao normal (**920**) e a substituta, de contingencia (**921**)
+- Chave da substituta invalida **910**, incorreta **911**, inexistente **912** ou cancelada **913**
+- Substituta emitida mais de 2 horas depois **914**
+- As duas notas precisam ter o mesmo total **915**, ICMS **916**, consumidor **917**, quantidade de itens **918** e itens **919**
+        `.trim(),
+        body: schemaCancelarSubstituicaoNfce,
+        exemplo: EXEMPLO_CANCELAR_SUBSTITUICAO_NFCE,
+        response: { 200: schemaRespostaCancelamento.describe('Cancelamento homologado (101) ou rejeitado (sucesso=false)'), 400: schemaErro },
+      },
+    },
+    async (request, reply) => reply.status(200).send(await cancelarNfcePorSubstituicao(request.body)),
   )
 
   app.get(
