@@ -91,6 +91,7 @@ export const camposCte = z.object({
   observacoes: z.string().optional(),
   // Obrigatoria para Complemento (1), Anulacao (2) e Substituto (3).
   chaveReferenciada: z.string().optional(),
+  alteraTomador: z.boolean().optional().describe('Substituto (tpCTe 3) que troca o tomador do original (indAlteraToma)'),
   _simular: z.union([z.string(), z.number()]).optional(),
 })
 

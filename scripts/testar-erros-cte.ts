@@ -139,6 +139,8 @@ async function main() {
   await esperar('RNTRC ISENTO', com((p) => (p.rntrc = 'ISENTO')), '100')
 
   // Complementar / Substituto
+  const contestar = (chaveAcesso: string) =>
+    esperar('desacordo do tomador', { chaveAcesso, documentoTomador: clone().destinatario.documento, observacao: 'Valor cobrado acima do combinado' }, '135', '/cte/desacordo')
   const chaveBase = base.chaveAcesso as string
   await esperar('complemento com chave de DV errado', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = CHAVE_DV_ERRADO }), '849')
   await esperar('complemento de CT-e inexistente', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = CHAVE_CTE_INEXISTENTE }), '267')
@@ -152,9 +154,25 @@ async function main() {
   await esperar('decimo primeiro complemento', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = baseCompl }), '520')
   await esperar('substituto de CT-e inexistente', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = CHAVE_CTE_INEXISTENTE }), '568')
   await esperar('substituto com outra IE do emitente', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase; p.emitente.ie = '110042490114' }), '553')
+  await esperar('substituto sem desacordo', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase }), '739')
+  await contestar(chaveBase)
   await esperar('substituto com outra UF de termino', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase; p.terminoPrestacao = { codMunicipio: '3304557', uf: 'RJ' }; p.destinatario.endereco.codMunicipio = '3304557'; p.destinatario.endereco.uf = 'RJ' }), '560')
   await esperar('substituto com outro tomador', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase; p.tomador = 'remetente' }), '738')
   await esperar('substituto com outros documentos', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase; p.documentos = [{ tipo: 'OUTROS', numero: '1' }] }), '734')
+  // Troca de tomador (indAlteraToma)
+  const trocar = (nome: string, cstat: string, alterar: (p: Payload) => void, original = chaveBase) =>
+    esperar(nome, com((p) => { p.tpCTe = '3'; p.chaveReferenciada = original; p.alteraTomador = true; alterar(p) }), cstat)
+  const tomador4 = (documento: string, uf: string, codMunicipio: string) => (p: Payload) => {
+    p.tomador = 'outros'
+    p.tomadorOutros = { documento, nome: 'OUTRO TOMADOR LTDA', endereco: { logradouro: 'RUA C', numero: '1', bairro: 'CENTRO', codMunicipio, municipio: 'MUNICIPIO', uf, cep: '01000000' } }
+  }
+  await trocar('troca de tomador sem trocar', '742', () => {})
+  await trocar('troca para quem nao esta no CT-e', '740', tomador4('11444777000161', 'MT', '5108402'))
+  await trocar('troca para tomador de outra UF', '741', tomador4('11222333000181', 'SP', '3518800'))
+  const baseTroca = (await esperar('CT-e para trocar o tomador', clone(), '100')).chaveAcesso as string
+  await contestar(baseTroca)
+  const trocado = await trocar('troca de tomador', '100', (p) => (p.tomador = 'remetente'), baseTroca)
+  if (!String(trocado.xml).includes('<indAlteraToma>1</indAlteraToma></infCteSub>')) { falhas++; console.log('FALHA XML sem indAlteraToma') }
   await esperar('substituto correto', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase }), '100')
   await esperar('CT-e substituido duas vezes', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase }), '570')
   await esperar('complemento de CT-e substituido', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = chaveBase }), '657')
@@ -175,6 +193,7 @@ async function main() {
   await cancelar('CT-e com complementar', baseCompl, '660')
   await cancelar('cancelar o complementar', complemento.chaveAcesso, '101')
   const orig = await esperar('CT-e para substituir', clone(), '100')
+  await contestar(orig.chaveAcesso)
   const substituto = await esperar('substituto', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = orig.chaveAcesso }), '100')
   await cancelar('cancelar CT-e substituto', substituto.chaveAcesso, '574')
   const evento = await (await fetch(`${BASE}/documentos/${paraCancelar.chaveAcesso}/evento`)).text()
@@ -352,6 +371,7 @@ async function main() {
   await contem('XML do Simples Nacional', com((p) => (p.icms = { cst: 'SN' })), '<ICMSSN><CST>90</CST><indSN>1</indSN></ICMSSN>', '<CRT>1</CRT>')
   await contem('XML do ICMS com BC reduzida', com((p) => (p.icms = { cst: '20', pRedBC: 20, vBC: 100, pICMS: 7 })), '<ICMS20><CST>20</CST><pRedBC>20.00</pRedBC><vBC>100.00</vBC><pICMS>7.00</pICMS><vICMS>7.00</vICMS></ICMS20>')
   await contem('XML com caracteres reservados', com((p) => (p.emitente.nome = 'A & B <"C">')), '<xNome>A &amp; B &lt;&quot;C&quot;&gt;</xNome>')
+  await contestar(substituto.chaveAcesso)
   await contem('XML do substituto', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = substituto.chaveAcesso }), `<infCteSub><chCte>${substituto.chaveAcesso}</chCte></infCteSub>`)
   await esperar('CST do ICMS inexistente', com((p) => (p.icms.cst = '99')), '215')
   await esperar('CST 20 sem pRedBC', com((p) => (p.icms.cst = '20')), '215')

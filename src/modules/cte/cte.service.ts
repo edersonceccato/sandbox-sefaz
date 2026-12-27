@@ -53,9 +53,6 @@ const LIMITE_DOCUMENTOS = 2000
 export const LIMITE_COMPLEMENTOS = 10
 export const LIMITE_VALOR_PRESTACAO = 9999999.99
 const PRAZO_SUBSTITUICAO_DIAS = 60
-// O substituto (tpCTe=3) so e aceito com evento de desacordo valido no original (739, MOC G084 e NT 2025.001).
-// Desligada: hoje o fluxo do sandbox substitui sem o evento. O CT-e Simplificado e o CT-e OS ja exigem.
-const SUBSTITUTO_EXIGE_DESACORDO: boolean = false
 
 // cStat de cada validacao por papel do participante.
 export interface CodigosPapel { cnpj: string; cpf: string; ie: string; munUf: string; mun: string }
@@ -214,6 +211,17 @@ export function resolverIcms(dados: Pick<DadosEmitirCte, 'icms' | 'valorTotal' |
   }
 }
 
+// Troca de tomador na substituicao (indAlteraToma, regras G099 a G101 do MOC).
+function regraTrocaTomador(orig: DadosEmitirCte, dados: DadosEmitirCte): string | null {
+  if (dados.tomador !== 'outros') return orig.tomador === dados.tomador ? '742' : null
+  // CNPJ base (8 posicoes) ou CPF inteiro.
+  const base = (p?: DadosParticipante) => limparDocumento(p?.documento ?? '').replace(/^(.{8}).{6}$/, '$1')
+  const papeis = [orig.remetente, orig.destinatario, orig.expedidor, orig.recebedor, orig.tomadorOutros].filter(Boolean).map(base)
+  if (!papeis.includes(base(dados.tomadorOutros))) return '740'
+  const ufTomador = (d: DadosEmitirCte) => tomadorDe(d)?.endereco?.uf?.toUpperCase()
+  return ufTomador(orig) === ufTomador(dados) ? null : '741'
+}
+
 // Regras do CT-e Complementar (tpCTe=1) e Substituto (tpCTe=3) contra o CT-e referenciado.
 async function validarReferenciado(dados: DadosEmitirCte): Promise<string | null> {
   const complemento = dados.tpCTe === '1'
@@ -235,7 +243,7 @@ async function validarReferenciado(dados: DadosEmitirCte): Promise<string | null
   if (somenteDigitos(orig.emitente.ie ?? '') !== somenteDigitos(dados.emitente.ie ?? '')) return complemento ? '805' : '553'
   if (!complemento) {
     if (substituicaoForaDoPrazo(ref)) return '563'
-    if (SUBSTITUTO_EXIGE_DESACORDO && (await faltaDesacordo(ref.id, tomadorDe(orig)))) return '739'
+    if (await faltaDesacordo(ref.id, tomadorDe(orig))) return '739'
   }
   if (!mesmoDoc(orig.remetente, dados.remetente)) return complemento ? '800' : '511'
   if (!mesmoDoc(orig.destinatario, dados.destinatario)) return complemento ? '801' : '512'
@@ -246,8 +254,11 @@ async function validarReferenciado(dados: DadosEmitirCte): Promise<string | null
   if ((orig.tpServico ?? '0') !== dados.tpServico) return complemento ? '835' : '834'
 
   // Tomador: quem esta em toma4 tem de ser o mesmo toma4 do original (804/552); no
-  // substituto, a marcacao de toma3 tambem nao muda (738).
-  if (dados.tomador === 'outros') {
+  // substituto, a marcacao de toma3 tambem nao muda (738), a nao ser na troca de tomador.
+  if (!complemento && dados.alteraTomador) {
+    const troca = regraTrocaTomador(orig, dados)
+    if (troca) return troca
+  } else if (dados.tomador === 'outros') {
     if (orig.tomador !== 'outros' || !mesmoDoc(orig.tomadorOutros, dados.tomadorOutros)) return complemento ? '804' : '552'
   } else if (!complemento && orig.tomador !== dados.tomador) return '738'
 
@@ -405,6 +416,7 @@ function montarDadosCte(dados: DadosEmitirCte, autorizacao: AutorizacaoCte): Dad
     documentos: dados.documentos?.map((x) => ({ ...x, chave: x.chave ? limparDocumento(x.chave) : undefined })),
     rntrc: dados.rntrc,
     chaveReferenciada: dados.chaveReferenciada,
+    alteraTomador: dados.alteraTomador,
   }
 }
 

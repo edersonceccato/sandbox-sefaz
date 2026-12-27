@@ -109,7 +109,7 @@ emitente, e alguns códigos do catálogo tinham **significado errado**.
   `itens[].impostos` com `ibsCbs` (1115). Alíquotas e datas do IBS/CBS ficam só em `VIGENCIAS_IBSCBS`.
 - **NFC-e** (`modules/nfce`) reaproveita o fluxo da NF-e por `PerfilNota`; **CT-e OS** em `modules/cteos`;
   CT-e Simplificado em `/cte/simplificado/emitir`.
-- **Desacordo x substituto (739)**: desligado por `SUBSTITUTO_EXIGE_DESACORDO` em `cte.service.ts`.
+- **CT-e substituto**: exige desacordo no original (**739**); `alteraTomador` troca o tomador (**740/741/742**).
 - **CIOT** vencido encerra sozinho na consulta (`encerrarCiotVencido`).
 - **PDF**: `carimbo.ts` põe CANCELADA/SUBSTITUIDA depois do evento.
 

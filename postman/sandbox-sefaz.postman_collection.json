@@ -308,6 +308,35 @@
           }
         },
         {
+          "name": "Preparar - desacordo do tomador, exigido pelo Substituto (135)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveCte}}\",\n  \"documentoTomador\": \"{{cpf}}\",\n  \"observacao\": \"Valor do frete diferente do combinado\"\n}"
+            },
+            "url": "{{baseUrl}}/cte/desacordo"
+          }
+        },
+        {
           "name": "Emitir CT-e Substituto (tpCTe=3)",
           "request": {
             "method": "POST",

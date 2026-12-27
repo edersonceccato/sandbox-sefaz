@@ -412,7 +412,7 @@ export function montarXmlCte(d: DadosCteXml): string {
             bloco('infDoc', montarInfDoc(d)) +
             montarDocAnt(d) +
             montarRodo(d) +
-            (d.tpCTe === '3' ? bloco('infCteSub', t('chCte', d.chaveReferenciada)) : '') +
+            (d.tpCTe === '3' ? bloco('infCteSub', t('chCte', d.chaveReferenciada) + (d.alteraTomador ? t('indAlteraToma', '1') : '')) : '') +
             (d.tpServico === '4'
               ? bloco('infServVinc', multimodal.map((m) => bloco('infCTeMultimodal', t('chCTeMultimodal', m.chave))).join(''))
               : ''),

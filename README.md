@@ -377,7 +377,9 @@ NF-e Complementar: `"finNFe": "2"` + `"chaveReferenciada": "<44 dígitos>"`.
   "documentos": [ { "tipo": "NFE", "chave": "<44 dígitos da NF-e>" } ]
 }
 ```
-Complemento/Substituto (`tpCTe` 1/3): informe `chaveReferenciada` (CT-e emitido no sandbox).
+Complemento/Substituto (`tpCTe` 1/3): informe `chaveReferenciada` (CT-e emitido no sandbox). O Substituto só passa depois
+que o tomador registra o **desacordo** (`POST /cte/desacordo`) no CT-e original; sem ele, rejeição **739**. Para trocar o
+tomador, envie também `"alteraTomador": true` (**740**, **741**, **742**).
 
 **Validações reais do CT-e (MOC 4.00, Anexo I).** Obrigatórios: `cfop`, IE do emitente,
 `rntrc` (8 dígitos ou `ISENTO`), `carga.valorCarga` e `documentos`. Cada regra violada devolve o

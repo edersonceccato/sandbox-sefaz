@@ -73,6 +73,7 @@ Emite um CT-e simulado e devolve o **XML no layout oficial** (\`cteProc\`), o **
 - Documentos: **693**, **694**, **521**, **651**, **747**, **601**, chave NF-e **843**, NF-e duplicada **527**, chave CT-e anterior **844**, CT-e anterior repetido **543**, emissor do CT-e anterior diferente do tomador **745**, NF-e/CT-e cancelado no sandbox **652**/**750**
 - Modal rodoviario: RNTRC (ANTT) diferente de 8 digitos/ISENTO -> **580**
 - Complemento (**849**, **267**, **655**, **491**, **269**, **800-803**, **811**, **812**, **835**, **520**, **657**, **804**, **805**) e Substituto (**847**, **568**, **569**, **570**, **571**, **659**, **510**, **553**, **563**, **511**, **512**, **550**, **551**, **559**, **560**, **834**, **552**, **738**, **734**)
+- O Substituto exige **evento de desacordo** do tomador no original (\`/cte/desacordo\`) -> **739**. Para trocar o tomador, envie \`alteraTomador: true\` -> **740**, **741**, **742**
 - Serie reservada 890-899 **670**; numero ja usado **204**
 
 **Detalhes**
