@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────
 // Teste de ponta a ponta do MDF-e (servidor precisa estar no ar): emissao,
-// rejeicoes do MOC 3.00b/NTs, eventos e o fluxo CT-e -> MDF-e -> encerramento.
+// rejeicoes do MOC 3.00b/NTs, eventos, consultas e o fluxo CT-e -> MDF-e -> encerramento.
 // Pode rodar varias vezes no mesmo banco: as placas sao sorteadas e todo MDF-e
 // aberto pelo teste e encerrado no final.
 //
@@ -250,6 +250,86 @@ async function main() {
   await esperar('cancelar chave de CT-e', { chaveAcesso: chaveExterna('57'), justificativa: JUSTIFICATIVA }, '236', '/mdfe/cancelar')
   await esperar('fora do prazo (so via _simular)', { chaveAcesso: cancelavel, justificativa: JUSTIFICATIVA, _simular: '220' }, '220', '/mdfe/cancelar')
 
+  console.log('── Inclusao de condutor (110114)')
+  const viagem = (await esperar('MDF-e em viagem', com(), '100')).chaveAcesso
+  const incluirCondutor = (chaveAcesso: string, extra: Json = {}) => ({ chaveAcesso, condutor: { nome: 'JOSÉ & FILHO CONDUTOR', cpf: OUTRO_CPF }, ...extra })
+  const condutor1 = await esperar('incluir condutor', incluirCondutor(viagem), '135', '/mdfe/incluir-condutor')
+  conferir('XML do evento 110114', condutor1.nSeqEvento === 1 && condutor1.xml?.includes(`Id="ID110114${viagem}01"`) && condutor1.xml.includes(`<condutor><xNome>JOSÉ &amp; FILHO CONDUTOR</xNome><CPF>${OUTRO_CPF}</CPF></condutor>`), condutor1.xml)
+  const seguintes = await Promise.all([1, 2, 3].map(() => chamar('/mdfe/incluir-condutor', incluirCondutor(viagem))))
+  conferir('eventos simultaneos em sequencia', seguintes.map((r) => r.nSeqEvento).sort().join() === '2,3,4' && seguintes.every((r) => r.xml.includes(`<nSeqEvento>${r.nSeqEvento}</nSeqEvento>`)), JSON.stringify(seguintes.map((r) => r.nSeqEvento ?? r.message)))
+  await esperar('CPF do condutor incluido invalido', incluirCondutor(viagem, { condutor: { nome: 'CONDUTOR', cpf: cpfInvalido } }), '645', '/mdfe/incluir-condutor')
+  await esperar('condutor sem nome', incluirCondutor(viagem, { condutor: { nome: ' ', cpf: CPF } }), '400', '/mdfe/incluir-condutor')
+  await esperar('condutor em MDF-e cancelado', incluirCondutor(cancelavel), '218', '/mdfe/incluir-condutor')
+  await esperar('condutor em MDF-e inexistente', incluirCondutor(chaveExterna('58')), '217', '/mdfe/incluir-condutor')
+  await esperar('condutor com chave de CT-e', incluirCondutor(chaveExterna('57')), '236', '/mdfe/incluir-condutor')
+  await esperar('_simular 636', incluirCondutor(viagem, { _simular: '636' }), '636', '/mdfe/incluir-condutor')
+  const doisEncerramentos = await Promise.all([1, 2].map(() => chamar('/mdfe/encerrar', { chaveAcesso: viagem })))
+  conferir('dois encerramentos simultaneos: um 132 e um 631', doisEncerramentos.map((r) => r.cstat).sort().join() === '132,631', JSON.stringify(doisEncerramentos.map((r) => r.cstat)))
+  await esperar('condutor em MDF-e encerrado', incluirCondutor(viagem), '609', '/mdfe/incluir-condutor')
+
+  console.log('── Consultas')
+  const consultar = async (nome: string, rota: string, cstat: string) => {
+    const r = await chamar(rota)
+    const obtido = r.http === 200 ? r.cstat : String(r.http)
+    conferir(`${cstat} ${nome}`, obtido === cstat && (r.http !== 200 || r.xml.includes(`<cStat>${cstat}</cStat>`)), `obtido ${obtido} ${r.message ?? ''}`)
+    return r
+  }
+  const naoEncerrado = await esperar('MDF-e em aberto', com(), '100')
+  const estaNaLista = (r: Json) => r.infMDFe?.some((m: Json) => m.chMDFe === naoEncerrado.chaveAcesso && m.nProt === naoEncerrado.protocolo)
+  const lista = await consultar('nao encerrados, CNPJ com mascara', `/mdfe/nao-encerrados?documento=${encodeURIComponent(CNPJ.replace(/^(..)(...)(...)(....)/, '$1.$2.$3/$4-'))}`, '111')
+  conferir('lista o MDF-e em aberto e nao o encerrado', estaNaLista(lista) && !lista.infMDFe.some((m: Json) => m.chMDFe === viagem), JSON.stringify(lista.infMDFe))
+  await esperar('encerrar o que estava na lista', { chaveAcesso: naoEncerrado.chaveAcesso }, '132', '/mdfe/encerrar')
+  conferir('sai da lista depois do encerramento', !estaNaLista(await chamar(`/mdfe/nao-encerrados?documento=${CNPJ}`)))
+  await consultar('emitente sem MDF-e', `/mdfe/nao-encerrados?documento=${OUTRO_CNPJ}`, '112')
+  await consultar('CNPJ invalido', `/mdfe/nao-encerrados?documento=${cnpjInvalido}`, '207')
+  await consultar('CPF invalido', `/mdfe/nao-encerrados?documento=${cpfInvalido}`, '210')
+  await consultar('_simular 112', `/mdfe/nao-encerrados?documento=${CNPJ}&_simular=112`, '112')
+  await consultar('_simular de outra operacao', `/mdfe/nao-encerrados?documento=${CNPJ}&_simular=100`, '400')
+  await consultar('sem documento', '/mdfe/nao-encerrados', '400')
+  await consultar('status do servico', '/mdfe/status', '107')
+  const paralisado = await consultar('servico paralisado', '/mdfe/status?_simular=108', '108')
+  conferir('108 nao e sucesso', paralisado.sucesso === false)
+  await consultar('servico paralisado sem previsao', '/mdfe/status?_simular=109', '109')
+
+  console.log('── Carregamento posterior e inclusao de DF-e (110115)')
+  const emitirNfe = async (nome: string) => (await esperar(nome, EXEMPLO_EMITIR_NFE, '100', '/nfe/emitir')).chaveAcesso
+  const santos = { codMunicipio: '3548500', municipio: 'SANTOS' }
+  const comPosterior = (alterar: (p: Json) => void = () => {}) => comCargaPropria((p) => { p.carregamentoPosterior = true; p.documentos = []; p.municipioCarregamento = santos; alterar(p) })
+  const nfeExterna = (chave = chaveExterna('55')) => ({ chave, codMunDescarga: '3550308', municipioDescarga: 'SAO PAULO' })
+  const incluirDfe = (chaveAcesso: string, documentos: Json[], extra: Json = {}) => ({ chaveAcesso, municipioCarregamento: santos, documentos, ...extra })
+  const posterior = await esperar('MDF-e com carregamento posterior', comPosterior(), '100')
+  conferir('indCarregaPosterior e municipio unico no XML', posterior.xml?.includes('<indCarregaPosterior>1</indCarregaPosterior></ide>') && posterior.xml.includes('<infDoc><infMunDescarga><cMunDescarga>3548500</cMunDescarga><xMunDescarga>SANTOS</xMunDescarga></infMunDescarga></infDoc>'), posterior.xml)
+  await esperar('posterior com documentos', comPosterior((p) => (p.documentos = [{ tipo: 'NFE', chave: chaveExterna('55'), codMunDescarga: '3548500', municipioDescarga: 'SANTOS' }])), '706')
+  await esperar('posterior com outra descarga', comPosterior((p) => (p.documentos = [{ tipo: 'NFE', ...nfeExterna() }])), '703')
+  await esperar('posterior interestadual', comPosterior((p) => { p.ufFim = 'RJ' }), '704')
+  await esperar('posterior em modal aereo', comPosterior((p) => (p.modal = '2')), '705')
+  await esperar('posterior com prestador', comPosterior((p) => (p.tipoEmitente = '1')), '707')
+  await esperar('posterior sem municipio de carregamento', comPosterior((p) => delete p.municipioCarregamento), '400')
+  await esperar('encerrar sem NF-e incluida', { chaveAcesso: posterior.chaveAcesso }, '715', '/mdfe/encerrar')
+  const nfeIncluida = await emitirNfe('NF-e para incluir')
+  const inclusao = await esperar('incluir duas NF-e', incluirDfe(posterior.chaveAcesso, [nfeExterna(nfeIncluida), nfeExterna()]), '135', '/mdfe/incluir-dfe')
+  conferir('XML do evento 110115', inclusao.xml?.includes(`<nProt>${posterior.protocolo}</nProt><cMunCarrega>3548500</cMunCarrega>`) && inclusao.xml.split('<infDoc>').length === 3 && inclusao.xml.includes(`<chNFe>${nfeIncluida}</chNFe>`), inclusao.xml)
+  const repetida = await esperar('incluir a mesma NF-e', incluirDfe(posterior.chaveAcesso, [nfeExterna(nfeIncluida)]), '711', '/mdfe/incluir-dfe')
+  conferir('711 informa o protocolo do evento', repetida.mensagem?.includes(inclusao.protocolo), repetida.mensagem)
+  const cancelarNfe = { chaveAcesso: nfeIncluida, justificativa: 'Cancelamento de teste da NF-e transportada' }
+  await esperar('cancelar NF-e incluida por evento', cancelarNfe, '690', '/nfe/cancelar')
+  const inclusaoCom = (alterar: (p: Json) => void) => { const p: Json = structuredClone(incluirDfe(posterior.chaveAcesso, [nfeExterna()])); alterar(p); return p }
+  await esperar('carregamento em municipio inexistente', inclusaoCom((p) => (p.municipioCarregamento.codMunicipio = '3548501')), '405', '/mdfe/incluir-dfe')
+  await esperar('carregamento em outra UF', inclusaoCom((p) => (p.municipioCarregamento.codMunicipio = '3304557')), '456', '/mdfe/incluir-dfe')
+  await esperar('descarga em municipio inexistente', inclusaoCom((p) => (p.documentos[0].codMunDescarga = '3550309')), '406', '/mdfe/incluir-dfe')
+  await esperar('descarga em outra UF', inclusaoCom((p) => (p.documentos[0].codMunDescarga = '3304557')), '612', '/mdfe/incluir-dfe')
+  await esperar('chave de CT-e na inclusao', inclusaoCom((p) => (p.documentos[0].chave = chaveExterna('57'))), '709', '/mdfe/incluir-dfe')
+  await esperar('inclusao sem documentos', inclusaoCom((p) => (p.documentos = [])), '400', '/mdfe/incluir-dfe')
+  await esperar('NF-e em MDF-e sem carregamento posterior', incluirDfe((await esperar('MDF-e comum', com(), '100')).chaveAcesso, [nfeExterna()]), '708', '/mdfe/incluir-dfe')
+  await esperar('NF-e em MDF-e cancelado', incluirDfe(cancelavel, [nfeExterna()]), '218', '/mdfe/incluir-dfe')
+  await esperar('encerrar depois da inclusao', { chaveAcesso: posterior.chaveAcesso }, '132', '/mdfe/encerrar')
+  await esperar('NF-e em MDF-e encerrado', incluirDfe(posterior.chaveAcesso, [nfeExterna()]), '609', '/mdfe/incluir-dfe')
+  const posterior2 = (await esperar('outro com carregamento posterior', comPosterior(), '100')).chaveAcesso
+  await esperar('NF-e carregada em outro municipio', incluirDfe(posterior2, [nfeExterna()], { municipioCarregamento: { codMunicipio: '3518800', municipio: 'GUARULHOS' } }), '135', '/mdfe/incluir-dfe')
+  await esperar('cancelar depois de carregar em outro municipio', { chaveAcesso: posterior2, justificativa: JUSTIFICATIVA }, '710', '/mdfe/cancelar')
+  const posterior3 = (await esperar('posterior para cancelar', comPosterior(), '100')).chaveAcesso
+  await esperar('cancelar sem NF-e incluida', { chaveAcesso: posterior3, justificativa: JUSTIFICATIVA }, '101', '/mdfe/cancelar')
+
   console.log('── Encerramento e bloqueio do CT-e')
   const cte = (await esperar('CT-e emitido no sandbox', EXEMPLO_EMITIR_CTE, '100', '/cte/emitir')).chaveAcesso
   const comCte = () => com((p) => (p.documentos[0].chave = cte))
@@ -268,7 +348,6 @@ async function main() {
   await esperar('encerrar inexistente', { chaveAcesso: chaveExterna('58') }, '217', '/mdfe/encerrar')
   await esperar('cancelar CT-e depois do encerramento', cancelarCte, '101', '/cte/cancelar')
   await esperar('MDF-e com CT-e cancelado', comCte(), '673')
-  const emitirNfe = async (nome: string) => (await esperar(nome, EXEMPLO_EMITIR_NFE, '100', '/nfe/emitir')).chaveAcesso
   const comNfe = (chave: string) => comCargaPropria((p) => (p.documentos[0].chave = chave))
   await esperar('MDF-e com NF-e do sandbox', comNfe(await emitirNfe('NF-e emitida no sandbox')), '100')
   const nfeCancelada = await emitirNfe('NF-e para cancelar')

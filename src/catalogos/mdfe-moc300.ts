@@ -13,8 +13,8 @@
 // ─────────────────────────────────────────────
 
 export const REJEICOES_MDFE_MOC300: Record<string, string> = {
-  '108': "Rejeição: Serviço Paralisado Momentaneamente (curto prazo)",
-  '109': "Rejeição: Serviço Paralisado sem Previsão",
+  '108': "Serviço Paralisado Momentaneamente (curto prazo)",
+  '109': "Serviço Paralisado sem Previsão",
   '202': "Rejeição: CPF do Emitente difere do CPF do Certificado Digital",
   '203': "Rejeição: Emissor não habilitado para emissão do MDFe",
   '204': "Rejeição: Duplicidade de MDFe",

@@ -61,7 +61,11 @@ export function normalizar(d: DadosEmitirMdfe): DadosEmitirMdfe {
   }
 }
 
-export const tipoEmitenteDe = (d: DadosEmitirMdfe) => d.tipoEmitente ?? (d.documentos.length > 0 && d.documentos.every((x) => x.tipo === 'NFE') ? '2' : '1')
+export const tipoEmitenteDe = (d: DadosEmitirMdfe) => d.tipoEmitente ?? (d.carregamentoPosterior || (d.documentos.length > 0 && d.documentos.every((x) => x.tipo === 'NFE')) ? '2' : '1')
+
+// MDF-e com carregamento posterior que ainda nao recebeu NF-e (evento 110115): os
+// documentos dele so entram nos vinculos por esse evento.
+export const semDfeIncluido = (m: { payload: unknown; vinculos: unknown[] }) => !!(m.payload as DadosEmitirMdfe).carregamentoPosterior && m.vinculos.length === 0
 
 export const condutoresDe = (d: DadosEmitirMdfe) => [...(d.veiculo?.condutor ? [d.veiculo.condutor] : []), ...(d.veiculo?.condutores ?? [])]
 
@@ -214,6 +218,7 @@ async function validarNaoEncerrados(d: DadosEmitirMdfe): Promise<Violacao | null
     const m = abertos.find(condicao)
     return m ? viola(cstat, `[chMDFe:${m.chaveAcesso}][nProt:${m.protocolo}]`) : null
   }
+  if (abertos.some((m) => m.emitenteCnpj === emitente && m.dias > 7 && semDfeIncluido(m))) return viola('712')
   return (
     bloqueio('611', (m) => m.mesmaPlaca && m.mesmoTipo && m.p.ufFim === d.ufFim) ??
     bloqueio('686', (m) => m.emitenteCnpj === emitente && m.dias > 30) ??
@@ -230,9 +235,22 @@ function percursoInvalido(d: DadosEmitirMdfe): boolean {
   return rota.slice(1).some((uf, i) => uf !== 'EX' && rota[i] !== 'EX' && !DIVISAS[rota[i]].split(' ').includes(uf))
 }
 
+// Carregamento posterior (F21 a F24 e F27): carga propria, rodoviario, dentro de um
+// municipio e sem documentos, que entram depois pelo evento 110115.
+function regraVioladaPosterior(d: DadosEmitirMdfe): Violacao | null {
+  const carregamento = somenteDigitos(d.municipioCarregamento?.codMunicipio ?? '')
+  if (d.documentos.some((x) => somenteDigitos(x.codMunDescarga ?? '') !== carregamento)) return viola('703')
+  if (d.ufInicio !== d.ufFim || d.ufInicio === 'EX') return viola('704')
+  if (d.modal !== '1') return viola('705')
+  if (tipoEmitenteDe(d) !== '2') return viola('707')
+  return d.documentos.length ? viola('706') : null
+}
+
 // Devolve a primeira regra violada, na ordem do MOC (F01 a F123), ou null se o MDF-e passa.
 export async function regraVioladaMdfe(d: DadosEmitirMdfe): Promise<Violacao | null> {
-  if (d.documentos.length === 0) return viola('616')
+  const posterior = d.carregamentoPosterior && regraVioladaPosterior(d)
+  if (posterior) return posterior
+  if (d.documentos.length === 0 && !d.carregamentoPosterior) return viola('616')
   if (falhaSchemaModal(d)) return viola('580')
 
   const tpEmit = tipoEmitenteDe(d)

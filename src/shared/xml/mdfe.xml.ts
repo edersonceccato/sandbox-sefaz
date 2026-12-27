@@ -37,6 +37,7 @@ export interface DadosMdfeXml {
   xMunCarrega?: string
   percurso?: string[] // UFs de percurso
   dhIniViagem?: string
+  carregaPosterior?: boolean // indCarregaPosterior: NF-e entram depois, pelo evento 110115
   tpEmit: string
   tpTransp?: string
   emit: {
@@ -152,7 +153,8 @@ export function montarXmlMdfe(d: DadosMdfeXml): string {
     t('UFFim', d.ufFim) +
     bloco('infMunCarrega', t('cMunCarrega', digitos(d.cMunCarrega)) + tx('xMunCarrega', d.xMunCarrega, 60)) +
     percurso +
-    t('dhIniViagem', d.dhIniViagem)
+    t('dhIniViagem', d.dhIniViagem) +
+    t('indCarregaPosterior', d.carregaPosterior ? '1' : '')
 
   const emit = bloco(
     'emit',
@@ -233,7 +235,9 @@ export function montarXmlMdfe(d: DadosMdfeXml): string {
   const municipios = [...new Set(documentos.map((x) => x.cMunDescarga))]
   const infDoc = bloco(
     'infDoc',
-    municipios
+    // Carregamento posterior: so o municipio de descarga, igual ao de carregamento (regra 703).
+    (d.carregaPosterior && !documentos.length ? bloco('infMunDescarga', t('cMunDescarga', digitos(d.cMunCarrega)) + tx('xMunDescarga', d.xMunCarrega, 60)) : '') +
+      municipios
       .map((cMun) => {
         const docs = documentos.filter((x) => x.cMunDescarga === cMun)
         const chaves = (tipo: string, grupo: string, tag: string) => docs.filter((x) => x.tipo === tipo).map((x) => bloco(grupo, t(tag, x.chave))).join('')
@@ -308,21 +312,23 @@ export function montarXmlMdfe(d: DadosMdfeXml): string {
   return `${CABECALHO_XML}\n${AVISO_XML}\n${mdfeProc}`
 }
 
-// Dados comuns aos dois eventos do MDF-e.
+// Dados comuns aos eventos do MDF-e.
 interface DadosEventoMdfe {
   chave: string
   autor?: string // CNPJ ou CPF do emitente
   dhEvento: string
   nProtMdfe: string // protocolo de autorizacao do MDF-e
   nProtEvento: string
+  nSeqEvento?: number // padrao 1; so os eventos de inclusao se repetem
 }
 
 function montarProcEvento(d: DadosEventoMdfe, tpEvento: string, descEvento: string, detalhe: string): string {
   const cOrgao = d.chave.slice(0, 2)
+  const nSeqEvento = d.nSeqEvento ?? 1
   const infEvento = bloco(
     'infEvento',
-    t('cOrgao', cOrgao) + t('tpAmb', '2') + doc(d.autor) + t('chMDFe', d.chave) + t('dhEvento', d.dhEvento) + t('tpEvento', tpEvento) + t('nSeqEvento', '1') + bloco('detEvento', detalhe, 'versaoEvento="3.00"'),
-    `Id="ID${tpEvento}${d.chave}01"`,
+    t('cOrgao', cOrgao) + t('tpAmb', '2') + doc(d.autor) + t('chMDFe', d.chave) + t('dhEvento', d.dhEvento) + t('tpEvento', tpEvento) + t('nSeqEvento', nSeqEvento) + bloco('detEvento', detalhe, 'versaoEvento="3.00"'),
+    `Id="ID${tpEvento}${d.chave}${String(nSeqEvento).padStart(2, '0')}"`,
   )
   const retorno = bloco(
     'infEvento',
@@ -334,7 +340,7 @@ function montarProcEvento(d: DadosEventoMdfe, tpEvento: string, descEvento: stri
       t('chMDFe', d.chave) +
       t('tpEvento', tpEvento) +
       t('xEvento', descEvento) +
-      t('nSeqEvento', '1') +
+      t('nSeqEvento', nSeqEvento) +
       t('dhRegEvento', d.dhEvento) +
       t('nProt', d.nProtEvento),
   )
@@ -360,4 +366,50 @@ export function montarXmlEventoCancelamentoMdfe(d: DadosEventoMdfe & { justifica
     'Cancelamento',
     bloco('evCancMDFe', t('descEvento', 'Cancelamento') + t('nProt', d.nProtMdfe) + tx('xJust', d.justificativa, 255)),
   )
+}
+
+// ── Evento de inclusao de condutor (tpEvento 110114) ──
+export function montarXmlEventoCondutorMdfe(d: DadosEventoMdfe & { condutor: { nome: string; cpf: string } }): string {
+  return montarProcEvento(
+    d,
+    '110114',
+    'Inclusao Condutor',
+    bloco('evIncCondutorMDFe', t('descEvento', 'Inclusao Condutor') + bloco('condutor', tx('xNome', d.condutor.nome, 60) + t('CPF', digitos(d.condutor.cpf)))),
+  )
+}
+
+// ── Evento de inclusao de DF-e (tpEvento 110115): so NF-e no leiaute ──
+export function montarXmlEventoDfeMdfe(
+  d: DadosEventoMdfe & { cMunCarrega: string; xMunCarrega: string; documentos: Array<{ chave: string; cMunDescarga: string; xMunDescarga: string }> },
+): string {
+  return montarProcEvento(
+    d,
+    '110115',
+    'Inclusao DF-e',
+    bloco(
+      'evIncDFeMDFe',
+      t('descEvento', 'Inclusao DF-e') +
+        t('nProt', d.nProtMdfe) +
+        t('cMunCarrega', digitos(d.cMunCarrega)) +
+        tx('xMunCarrega', d.xMunCarrega, 60) +
+        d.documentos.map((x) => bloco('infDoc', t('cMunDescarga', digitos(x.cMunDescarga)) + tx('xMunDescarga', x.xMunDescarga, 60) + t('chNFe', limparDocumento(x.chave)))).join(''),
+    ),
+  )
+}
+
+// ── Retornos das consultas (status do servico e MDF-e nao encerrados) ──
+// cUF 43: o MDF-e e autorizado para o pais inteiro pela SEFAZ Virtual do RS (SVRS).
+export const CUF_AUTORIZADOR_MDFE = '43'
+
+function montarRetornoConsulta(raiz: string, cstat: string, xMotivo: string, detalhe: string): string {
+  const cabecalho = t('tpAmb', '2') + t('verAplic', 'SANDBOX-TREINAMENTO') + t('cStat', cstat) + t('xMotivo', xMotivo) + t('cUF', CUF_AUTORIZADOR_MDFE)
+  return `${CABECALHO_XML}\n${AVISO_XML}\n${bloco(raiz, cabecalho + detalhe, 'versao="3.00" xmlns="http://www.portalfiscal.inf.br/mdfe"')}`
+}
+
+export function montarXmlStatusMdfe(cstat: string, xMotivo: string, dhRecbto: string): string {
+  return montarRetornoConsulta('retConsStatServMDFe', cstat, xMotivo, t('dhRecbto', dhRecbto))
+}
+
+export function montarXmlNaoEncerradosMdfe(cstat: string, xMotivo: string, infMDFe: Array<{ chMDFe: string; nProt: string }>): string {
+  return montarRetornoConsulta('retConsMDFeNaoEnc', cstat, xMotivo, infMDFe.map((m) => bloco('infMDFe', t('chMDFe', m.chMDFe) + t('nProt', m.nProt))).join(''))
 }

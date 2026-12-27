@@ -7,6 +7,8 @@
 import { z } from 'zod'
 import { schemaParticipante } from '../../shared/schemas/comuns'
 import { CODIGO_UF } from '../../shared/utils/uf'
+import { limparDocumento } from '../../shared/utils/validadores'
+import { textoSefaz } from '../../shared/xml/mdfe.xml'
 
 const schemaProprietario = z.object({
   documento: z.string().optional(),
@@ -53,7 +55,10 @@ const camposEmitirMdfe = z.object({
   ufFim: z.string().length(2),
   municipioCarregamento: z.object({ codMunicipio: z.string().optional(), municipio: z.string().optional() }).optional(),
   percurso: z.array(z.string().length(2)).optional(), // UFs de percurso
-  // Documentos transportados (pelo menos 1).
+  // indCarregaPosterior: carga propria que coleta ao longo do percurso. Emita sem documentos
+  // e inclua as NF-e depois, em POST /mdfe/incluir-dfe.
+  carregamentoPosterior: z.boolean().optional(),
+  // Documentos transportados (pelo menos 1, salvo no carregamento posterior).
   documentos: z
     .array(
       z.object({
@@ -123,7 +128,7 @@ const siglaUfValida = (uf: string) => uf.toUpperCase() === 'EX' || uf.toUpperCas
 // mdfeProc sairia invalido. Nao se aplica quando a resposta e forcada (_simular)
 // nem quando faltam os documentos (rejeicao fiscal 616).
 export const schemaEmitirMdfe = camposEmitirMdfe.superRefine((d, ctx) => {
-  if ((d._simular !== undefined && d._simular !== '') || d.documentos.length === 0) return
+  if ((d._simular !== undefined && d._simular !== '') || (d.documentos.length === 0 && !d.carregamentoPosterior)) return
   const erro = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message })
 
   for (const campo of ['logradouro', 'numero', 'bairro', 'codMunicipio', 'municipio', 'uf'] as const) {
@@ -161,3 +166,51 @@ export const schemaEncerrarMdfe = z.object({
   _simular: z.union([z.string(), z.number()]).optional(),
 })
 export type DadosEncerrarMdfe = z.infer<typeof schemaEncerrarMdfe>
+
+const texto2 = z.string().refine((v) => textoSefaz(v, 60).length >= 2, 'Informe ao menos 2 caracteres')
+export const schemaIncluirCondutorMdfe = z.object({
+  chaveAcesso: z.string().min(44),
+  condutor: z.object({
+    nome: texto2,
+    cpf: z.string(),
+  }),
+  _simular: z.union([z.string(), z.number()]).optional(),
+})
+export type DadosIncluirCondutorMdfe = z.infer<typeof schemaIncluirCondutorMdfe>
+
+const codigoMunicipio = z.string().refine((v) => v.replace(/\D/g, '').length === 7, 'Codigo IBGE deve ter 7 digitos')
+export const schemaIncluirDfeMdfe = z.object({
+  chaveAcesso: z.string().min(44),
+  municipioCarregamento: z.object({ codMunicipio: codigoMunicipio, municipio: texto2 }),
+  // So NF-e: o leiaute do evento nao aceita CT-e.
+  documentos: z.array(z.object({ chave: z.string().min(44), codMunDescarga: codigoMunicipio, municipioDescarga: texto2 })).min(1),
+  _simular: z.union([z.string(), z.number()]).optional(),
+})
+export type DadosIncluirDfeMdfe = z.infer<typeof schemaIncluirDfeMdfe>
+
+const simularConsulta = z.string().optional().describe('Forca um cStat do catalogo do MDF-e')
+
+export const schemaConsultaNaoEncerrados = z.object({
+  documento: z
+    .string()
+    .refine((doc) => [11, 14].includes(limparDocumento(doc).length), 'Informe um CNPJ (14) ou CPF (11 digitos)')
+    .describe('CNPJ ou CPF do emitente, com ou sem mascara'),
+  _simular: simularConsulta,
+})
+export type DadosConsultaNaoEncerrados = z.infer<typeof schemaConsultaNaoEncerrados>
+
+export const schemaConsultaStatus = z.object({ _simular: simularConsulta })
+
+// Respostas das consultas: os campos do retorno oficial, mais o XML.
+const camposRetornoConsulta = z.object({
+  sucesso: z.boolean().describe('false quando a consulta foi rejeitada ou o servico esta paralisado'),
+  cstat: z.string(),
+  mensagem: z.string().describe('xMotivo'),
+  cUF: z.string().describe('UF que atendeu a solicitacao (43 = SVRS)'),
+  xml: z.string().describe('XML de retorno no leiaute oficial'),
+  aviso: z.string(),
+})
+export const schemaRespostaStatusMdfe = camposRetornoConsulta.extend({ dhRecbto: z.string() })
+export const schemaRespostaNaoEncerrados = camposRetornoConsulta.extend({
+  infMDFe: z.array(z.object({ chMDFe: z.string(), nProt: z.string() })).describe('MDF-e autorizados e ainda nao encerrados, do mais antigo ao mais novo'),
+})

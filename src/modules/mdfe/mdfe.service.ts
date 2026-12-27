@@ -8,8 +8,10 @@
 
 import { umPorVez } from '../../shared/motor/fila'
 import { CATALOGO_MDFE, CODIGOS_MDFE } from '../../catalogos/mdfe'
+import { Codigo } from '../../catalogos/tipos'
 import { ambiente } from '../../config/ambiente'
 import { documentosRepo } from '../../shared/repositorio/documentos.repository'
+import { eventosRepo } from '../../shared/repositorio/eventos.repository'
 import {
   processarEmissao,
   RespostaEmissao,
@@ -22,12 +24,24 @@ import {
 } from '../../shared/motor/motor'
 import { BadRequest } from '../../shared/erros/erros-http'
 import { processarCancelamento } from '../../shared/motor/cancelamento'
-import { limparDocumento, somenteDigitos } from '../../shared/utils/validadores'
+import { processarEvento, RespostaEvento } from '../../shared/motor/evento'
+import { cnpjValido, cpfValido, limparDocumento, somenteDigitos } from '../../shared/utils/validadores'
+import { prazoExpirado } from '../../shared/utils/datas'
 import { gerarChaveComPartes, gerarProtocolo } from '../../shared/utils/chave-acesso'
 import { resolverNumeroDocumento } from '../../shared/repositorio/contadores.repository'
 import { CODIGO_UF, codigoUfPorSigla } from '../../shared/utils/uf'
 import { dataHoraSefaz } from '../../shared/xml/base-xml'
-import { montarXmlMdfe, montarXmlEventoEncerramentoMdfe, montarXmlEventoCancelamentoMdfe, DadosMdfeXml } from '../../shared/xml/mdfe.xml'
+import {
+  CUF_AUTORIZADOR_MDFE,
+  DadosMdfeXml,
+  montarXmlEventoCancelamentoMdfe,
+  montarXmlEventoCondutorMdfe,
+  montarXmlEventoDfeMdfe,
+  montarXmlEventoEncerramentoMdfe,
+  montarXmlMdfe,
+  montarXmlNaoEncerradosMdfe,
+  montarXmlStatusMdfe,
+} from '../../shared/xml/mdfe.xml'
 import { gerarDamdfe } from '../../shared/pdf/damdfe.pdf'
 import {
   CATEGORIA_POR_EIXOS,
@@ -39,11 +53,13 @@ import {
   numeroParcela,
   proprietarioTerceiro,
   regraVioladaMdfe,
+  semDfeIncluido,
   tipoEmitenteDe,
   tipoTransportadorDe,
   validarMunicipio,
 } from './mdfe.regras'
-import { DadosEmitirMdfe, DadosCancelarMdfe, DadosEncerrarMdfe } from './mdfe.schemas'
+import { mdfesNaoEncerrados, situacaoDasChaves } from './mdfe.repository'
+import { DadosEmitirMdfe, DadosCancelarMdfe, DadosConsultaNaoEncerrados, DadosEncerrarMdfe, DadosIncluirCondutorMdfe, DadosIncluirDfeMdfe } from './mdfe.schemas'
 
 // ciotResponsavel: CNPJ/CPF de quem gerou o CIOT referenciado.
 type DadosResolvidos = DadosEmitirMdfe & { ciotResponsavel?: string }
@@ -114,6 +130,7 @@ function montarDadosMdfe(dados: DadosResolvidos, chave: string, cUF: string, cDV
     xMunCarrega: dados.municipioCarregamento?.municipio,
     percurso: dados.percurso,
     dhIniViagem: dados.inicioViagem ? dataHoraSefaz(new Date(dados.inicioViagem)) : dataHoraSefaz(dhEmi),
+    carregaPosterior: dados.carregamentoPosterior,
     tpEmit: tipoEmitenteDe(dados),
     tpTransp: tipoTransportadorDe(dados),
     emit: {
@@ -242,8 +259,16 @@ export async function cancelarMdfe(dados: DadosCancelarMdfe): Promise<RespostaCa
     codigoJaCancelado: CODIGOS_MDFE.DUPLICIDADE_EVENTO,
     codigoPrazoExcedido: CODIGOS_MDFE.PRAZO_CANCELAMENTO_EXCEDIDO,
     codigoJustificativaObrigatoria: CODIGOS_MDFE.FALHA_SCHEMA_EVENTO,
-    prazoHoras: ambiente.PRAZO_CANCELAMENTO_MDFE_HORAS,
-    verificacaoExtra: (mdfe) => (mdfe.status === 'ENCERRADO' ? CATALOGO_MDFE[CODIGOS_MDFE.JA_ENCERRADO] : null),
+    // Carregamento posterior sem NF-e incluida nao tem prazo (excecao da regra K04).
+    verificarPrazo: (mdfe) => !semDfeIncluido(mdfe) && prazoExpirado(mdfe.emitidoEm, ambiente.PRAZO_CANCELAMENTO_MDFE_HORAS),
+    verificacaoExtra: async (mdfe) => {
+      if (mdfe.status === 'ENCERRADO') return CATALOGO_MDFE[CODIGOS_MDFE.JA_ENCERRADO]
+      // Ja incluiu NF-e carregada em outro municipio (regra K08).
+      const carregamento = somenteDigitos((mdfe.payload as unknown as DadosEmitirMdfe).municipioCarregamento?.codMunicipio ?? '')
+      const inclusoes = (await eventosRepo.listar(mdfe.id)).filter((e) => e.tpEvento === '110115')
+      const outroMunicipio = inclusoes.some((e) => somenteDigitos((e.dados as DadosIncluirDfeMdfe).municipioCarregamento.codMunicipio) !== carregamento)
+      return outroMunicipio ? CATALOGO_MDFE['710'] : null
+    },
     gerarEventoXml: (mdfe, protocolo, dhEvento) =>
       montarXmlEventoCancelamentoMdfe({
         chave: chaveAcesso,
@@ -265,13 +290,19 @@ function localEncerramento(dados: DadosEncerrarMdfe, payload: DadosEmitirMdfe): 
     const ok = !dados.municipioEncerramento || somenteDigitos(dados.municipioEncerramento) === '9999999'
     return ok ? { cUF: '99', cMun: '9999999' } : { cstat: '689' }
   }
-  const cMun = somenteDigitos((padrao ? payload.documentos[0]?.codMunDescarga : dados.municipioEncerramento) ?? '')
+  const descarga = payload.carregamentoPosterior ? payload.municipioCarregamento?.codMunicipio : payload.documentos[0]?.codMunDescarga
+  const cMun = somenteDigitos((padrao ? descarga : dados.municipioEncerramento) ?? '')
   if (!cMun || (uf && !Object.hasOwn(CODIGO_UF, uf))) return { cstat: CODIGOS_MDFE.FALHA_SCHEMA_EVENTO }
   return validarMunicipio(cMun, uf, '714', '614') ?? { cUF: cMun.slice(0, 2), cMun }
 }
 
 // Encerra o MDF-e (evento 132). Passo obrigatorio antes de cancelar os CT-e.
-export async function encerrarMdfe(dados: DadosEncerrarMdfe): Promise<RespostaCancelamento> {
+// Usa a mesma fila do cancelamento e dos demais eventos desta chave.
+export function encerrarMdfe(dados: DadosEncerrarMdfe): Promise<RespostaCancelamento> {
+  return umPorVez(`cancelar|${limparDocumento(dados.chaveAcesso)}`, () => processarEncerramento(dados))
+}
+
+async function processarEncerramento(dados: DadosEncerrarMdfe): Promise<RespostaCancelamento> {
   const simulado = resolverSimulacao(CATALOGO_MDFE, dados._simular)
   conferirSucessoSimulado(simulado, CODIGOS_MDFE.ENCERRAMENTO_HOMOLOGADO)
   if (simulado && !simulado.sucesso) return rejeicaoCancelamento(simulado)
@@ -284,10 +315,12 @@ export async function encerrarMdfe(dados: DadosEncerrarMdfe): Promise<RespostaCa
 
   const local = localEncerramento(dados, mdfe.payload as unknown as DadosEmitirMdfe)
   if (!simulado) {
-    // Mesma ordem do MOC: duplicidade do evento (J08), municipio (K02 a K04), cancelado (K06).
+    // Mesma ordem do MOC: duplicidade do evento (J08), municipio (K02 a K04), cancelado (K06),
+    // carregamento posterior sem NF-e (K10).
     if (mdfe.status === 'ENCERRADO') return rejeicaoCancelamento(CATALOGO_MDFE[CODIGOS_MDFE.DUPLICIDADE_EVENTO])
     if ('cstat' in local) return rejeicaoCancelamento(codigoDaViolacao(local))
     if (mdfe.status === 'CANCELADO') return rejeicaoCancelamento(CATALOGO_MDFE[CODIGOS_MDFE.JA_CANCELADO])
+    if (semDfeIncluido(mdfe)) return rejeicaoCancelamento(CATALOGO_MDFE['715'])
   }
 
   const cstat = simulado?.cstat ?? CODIGOS_MDFE.ENCERRAMENTO_HOMOLOGADO
@@ -319,6 +352,152 @@ export async function encerrarMdfe(dados: DadosEncerrarMdfe): Promise<RespostaCa
     mensagem: codigo.mensagem,
     protocolo,
     arquivos: montarLinksArquivos(mdfe.chaveAcesso, true),
+    aviso: AVISO_TREINAMENTO,
+  }
+}
+
+// Regras comuns aos eventos de inclusao (110114 e 110115): sequencia ate 99 e MDF-e em aberto.
+function eventoBloqueado(status: string, anteriores: { tpEvento: string }[], tpEvento: string): Codigo | null {
+  if (anteriores.filter((e) => e.tpEvento === tpEvento).length >= 99) return CATALOGO_MDFE['636']
+  if (status === 'CANCELADO') return CATALOGO_MDFE[CODIGOS_MDFE.JA_CANCELADO]
+  return status === 'ENCERRADO' ? CATALOGO_MDFE[CODIGOS_MDFE.JA_ENCERRADO] : null
+}
+
+// Inclusao de condutor (evento 110114, MOC item 6.3).
+export async function incluirCondutorMdfe(dados: DadosIncluirCondutorMdfe): Promise<RespostaEvento> {
+  const chaveAcesso = limparDocumento(dados.chaveAcesso)
+  const chaveInvalida = chaveEventoInvalida(chaveAcesso, dados._simular)
+  if (chaveInvalida) return chaveInvalida
+
+  return processarEvento({
+    tipo: 'MDFE',
+    catalogo: CATALOGO_MDFE,
+    chaveAcesso,
+    simular: dados._simular,
+    codigoSucesso: CODIGOS_MDFE.EVENTO_VINCULADO,
+    codigoNaoEncontrado: CODIGOS_MDFE.NAO_CONSTA,
+    tpEvento: '110114',
+    descricao: 'Inclusao Condutor',
+    dados,
+    validar: (mdfe, anteriores) => {
+      const bloqueado = eventoBloqueado(mdfe.status, anteriores, '110114')
+      if (bloqueado) return bloqueado
+      if ((mdfe.payload as unknown as DadosEmitirMdfe).modal !== '1') return CATALOGO_MDFE['644']
+      return cpfValido(dados.condutor.cpf) ? null : CATALOGO_MDFE['645']
+    },
+    gerarXml: ({ documento, protocolo, dhEvento, nSeqEvento }) =>
+      montarXmlEventoCondutorMdfe({
+        chave: chaveAcesso,
+        autor: documento.emitenteCnpj ?? undefined,
+        dhEvento: dataHoraSefaz(dhEvento),
+        nProtMdfe: documento.protocolo ?? '',
+        nProtEvento: protocolo,
+        nSeqEvento,
+        condutor: dados.condutor,
+      }),
+  })
+}
+
+// Inclusao de DF-e (evento 110115, MOC item 6.4): vincula NF-e ao MDF-e com carregamento posterior.
+export async function incluirDfeMdfe(dados: DadosIncluirDfeMdfe): Promise<RespostaEvento> {
+  const chaveAcesso = limparDocumento(dados.chaveAcesso)
+  const chaveInvalida = chaveEventoInvalida(chaveAcesso, dados._simular)
+  if (chaveInvalida) return chaveInvalida
+  const chaves = [...new Set(dados.documentos.map((x) => limparDocumento(x.chave)))]
+
+  return processarEvento({
+    tipo: 'MDFE',
+    catalogo: CATALOGO_MDFE,
+    chaveAcesso,
+    simular: dados._simular,
+    codigoSucesso: CODIGOS_MDFE.EVENTO_VINCULADO,
+    codigoNaoEncontrado: CODIGOS_MDFE.NAO_CONSTA,
+    tpEvento: '110115',
+    descricao: 'Inclusao DF-e',
+    dados,
+    validar: async (mdfe, anteriores) => {
+      const bloqueado = eventoBloqueado(mdfe.status, anteriores, '110115')
+      if (bloqueado) return bloqueado
+      const emitido = mdfe.payload as unknown as DadosEmitirMdfe
+      if (!emitido.carregamentoPosterior) return CATALOGO_MDFE['708']
+
+      const carregamento = validarMunicipio(dados.municipioCarregamento.codMunicipio, emitido.ufInicio, '405', '456')
+      if (carregamento) return codigoDaViolacao(carregamento)
+      for (const x of dados.documentos) {
+        const descarga = validarMunicipio(x.codMunDescarga, emitido.ufFim, '406', '612')
+        if (descarga) return codigoDaViolacao(descarga)
+      }
+
+      for (const chave of chaves) {
+        const motivo = motivoChaveInvalida(chave, '55', 2006)
+        if (motivo) return codigoDaViolacao({ cstat: '709', complemento: `[Motivo: ${motivo}]` })
+      }
+      // NF-e de fora do sandbox passa: 675 e 676 so via _simular.
+      const situacao = await situacaoDasChaves(chaves)
+      const cancelada = chaves.find((chave) => situacao.get(chave) === 'CANCELADO')
+      if (cancelada) return codigoDaViolacao({ cstat: '677', complemento: `[chNFe:${cancelada}]` })
+      const repetida = chaves.find((chave) => mdfe.vinculos.some((v) => v.chaveDocumento === chave))
+      const evento = repetida && anteriores.find((e) => e.tpEvento === '110115' && (e.dados as DadosIncluirDfeMdfe).documentos.some((x) => limparDocumento(x.chave) === repetida))
+      return repetida ? codigoDaViolacao({ cstat: '711', complemento: evento ? `[nProt:${evento.protocolo}]` : undefined }) : null
+    },
+    gerarXml: ({ documento, protocolo, dhEvento, nSeqEvento }) =>
+      montarXmlEventoDfeMdfe({
+        chave: chaveAcesso,
+        autor: documento.emitenteCnpj ?? undefined,
+        dhEvento: dataHoraSefaz(dhEvento),
+        nProtMdfe: documento.protocolo ?? '',
+        nProtEvento: protocolo,
+        nSeqEvento,
+        cMunCarrega: dados.municipioCarregamento.codMunicipio,
+        xMunCarrega: dados.municipioCarregamento.municipio,
+        documentos: dados.documentos.map((x) => ({ chave: x.chave, cMunDescarga: x.codMunDescarga, xMunDescarga: x.municipioDescarga })),
+      }),
+    // O vinculo impede cancelar a NF-e enquanto o MDF-e estiver em aberto.
+    mudanca: () => ({ vinculos: { create: chaves.map((chaveDocumento) => ({ tipoDocumento: 'NFE', chaveDocumento })) } }),
+  })
+}
+
+// ── Consultas ──
+
+// MDF-e nao encerrados do emitente (MDFeConsNaoEnc, MOC item 4.4).
+export async function consultarNaoEncerrados({ documento, _simular }: DadosConsultaNaoEncerrados) {
+  const { NAO_ENCERRADOS_LOCALIZADOS, NAO_ENCERRADOS_NAO_LOCALIZADOS } = CODIGOS_MDFE
+  const simulado = resolverSimulacao(CATALOGO_MDFE, _simular)
+  if (simulado?.cstat !== NAO_ENCERRADOS_NAO_LOCALIZADOS) conferirSucessoSimulado(simulado, NAO_ENCERRADOS_LOCALIZADOS)
+
+  const emitente = limparDocumento(documento)
+  const invalido = emitente.length === 11 ? !cpfValido(emitente) && '210' : !cnpjValido(emitente) && '207'
+  const abertos = (await mdfesNaoEncerrados(emitente))
+    .filter((m) => m.emitenteCnpj === emitente)
+    .map((m) => ({ chMDFe: m.chaveAcesso ?? '', nProt: m.protocolo ?? '' }))
+
+  const codigo = simulado ?? CATALOGO_MDFE[invalido || (abertos.length ? NAO_ENCERRADOS_LOCALIZADOS : NAO_ENCERRADOS_NAO_LOCALIZADOS)]
+  const infMDFe = codigo.cstat === NAO_ENCERRADOS_LOCALIZADOS ? abertos : []
+  return {
+    sucesso: codigo.sucesso,
+    cstat: codigo.cstat,
+    mensagem: codigo.mensagem,
+    cUF: CUF_AUTORIZADOR_MDFE,
+    infMDFe,
+    xml: montarXmlNaoEncerradosMdfe(codigo.cstat, codigo.mensagem, infMDFe),
+    aviso: AVISO_TREINAMENTO,
+  }
+}
+
+// Status do servico (MDFeStatusServico, MOC item 4.5). O sandbox esta sempre em
+// operacao (107); 108 e 109 saem via _simular.
+export function consultarStatusMdfe(simular?: string) {
+  const simulado = resolverSimulacao(CATALOGO_MDFE, simular)
+  conferirSucessoSimulado(simulado, CODIGOS_MDFE.SERVICO_EM_OPERACAO)
+  const codigo = simulado ?? CATALOGO_MDFE[CODIGOS_MDFE.SERVICO_EM_OPERACAO]
+  const dhRecbto = dataHoraSefaz(new Date())
+  return {
+    sucesso: codigo.sucesso,
+    cstat: codigo.cstat,
+    mensagem: codigo.mensagem,
+    cUF: CUF_AUTORIZADOR_MDFE,
+    dhRecbto,
+    xml: montarXmlStatusMdfe(codigo.cstat, codigo.mensagem, dhRecbto),
     aviso: AVISO_TREINAMENTO,
   }
 }

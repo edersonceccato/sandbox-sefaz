@@ -179,6 +179,39 @@ export const EXEMPLO_CANCELAR_MDFE = {
   justificativa: 'Cancelamento de teste do manifesto de documentos fiscais',
 }
 
+// POST /mdfe/incluir-condutor
+export const EXEMPLO_INCLUIR_CONDUTOR_MDFE = {
+  chaveAcesso: CHAVE_MDFE,
+  condutor: { nome: 'SEGUNDO MOTORISTA DE TREINAMENTO', cpf: CPF },
+}
+
+// POST /mdfe/emitir, com carregamento posterior (carga propria, sem documentos)
+export const EXEMPLO_EMITIR_MDFE_POSTERIOR = {
+  emitente: {
+    documento: CNPJ,
+    ie: '123456785004',
+    nome: 'INDUSTRIA TREINO LTDA',
+    endereco: { logradouro: 'RUA EXEMPLO', numero: '41', bairro: 'CENTRO', codMunicipio: '3548500', municipio: 'SANTOS', uf: 'SP', cep: '11013151' },
+  },
+  tipoEmitente: '2',
+  carregamentoPosterior: true,
+  serie: 1,
+  modal: '1',
+  ufInicio: 'SP',
+  ufFim: 'SP',
+  municipioCarregamento: { codMunicipio: '3548500', municipio: 'SANTOS' },
+  veiculo: { placa: 'DEF4G56', renavam: '12345678900', uf: 'SP', condutor: { nome: 'MOTORISTA DE TREINAMENTO', cpf: CPF } },
+  valorCarga: 1000,
+  pesoKg: 500,
+}
+
+// POST /mdfe/incluir-dfe (no MDF-e emitido com o exemplo acima)
+export const EXEMPLO_INCLUIR_DFE_MDFE = {
+  chaveAcesso: CHAVE_MDFE,
+  municipioCarregamento: { codMunicipio: '3548500', municipio: 'SANTOS' },
+  documentos: [{ chave: CHAVE_EXEMPLO, codMunDescarga: '3550308', municipioDescarga: 'SAO PAULO' }],
+}
+
 // ── NFS-e ──
 export const EXEMPLO_EMITIR_NFSE = {
   prestador: {
