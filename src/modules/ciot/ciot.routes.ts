@@ -30,10 +30,18 @@ O numero do CIOT vem em \`chaveAcesso\` — e ele que se informa em \`ciotRef\` 
 
 **Validacoes reais aplicadas**
 - CNPJ/CPF do contratante -> rejeicao **CIOT-100** · do contratado -> **CIOT-101**
-- **Frete abaixo do piso minimo** (\`frete.pisoMinimo\`) **bloqueia a geracao** -> rejeicao **CIOT-102**
-- Veiculo -> **CIOT-103** · rota (origem/destino) -> **CIOT-104** · forma de pagamento -> **CIOT-105**
+- **Frete abaixo do piso minimo** (\`frete.pisoMinimo\`) **bloqueia a geracao** -> rejeicao **CIOT-102**.
+  So na carga lotacao (\`tipoOperacao\` 1, o padrao); a fracionada (2) nao passa por essa validacao
+- Veiculo nao informado -> **CIOT-103** · placa fora do padrao antigo/Mercosul -> **CIOT-205**
+- Rota (origem/destino) vazia -> **CIOT-104** · forma de pagamento vazia -> **CIOT-105**
+- Dinheiro, cheque ou "outros" para contratado TAC (CPF) -> **CIOT-204**
+- Inicio da viagem antes de hoje -> **CIOT-208** · mais de 30 dias a frente -> **CIOT-271**
+- Peso zerado -> **CIOT-226** · frete zerado -> **CIOT-319**
 
-\`inicioViagem\` (ISO 8601) e o que define o prazo de cancelamento.
+\`inicioViagem\` (ISO 8601, em UTC ou com fuso, ex.: \`-03:00\`) tambem define o prazo de cancelamento.
+
+**Sobre os codigos**: \`CIOT-000\` a \`CIOT-110\` sao **proprios deste sandbox**; os \`CIOT-2xx/3xx\` trazem o
+**codigo oficial da ANTT** depois do prefixo (DCS do web service PEF v1.2).
 Use \`_simular\` com qualquer codigo de \`GET /catalogos/ciot\`.
         `.trim(),
         body: schemaEmitirCiot,
@@ -62,7 +70,8 @@ Cancela o CIOT informado.
 **Regras**
 - So pode ser cancelado **ate 24 horas antes do inicio da viagem** -> depois disso, rejeicao **CIOT-107**
 - CIOT ja cancelado -> rejeicao **CIOT-108** · inexistente -> rejeicao **CIOT-106**
-- Justificativa e opcional aqui (a ANTT nao exige o texto de 15 caracteres da SEFAZ)
+- Motivo (\`justificativa\`, ate 500 caracteres) e obrigatorio -> sem ele, rejeicao **CIOT-229** (nao ha o minimo de 15 caracteres da SEFAZ)
+- \`ciot\` aceita os 12 digitos ou os 16 do leiaute da ANTT (CIOT + verificador)
         `.trim(),
         body: schemaCancelarCiot,
         exemplo: EXEMPLO_CANCELAR_CIOT,

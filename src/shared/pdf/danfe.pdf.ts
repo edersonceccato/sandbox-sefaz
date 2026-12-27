@@ -1,143 +1,161 @@
 // ─────────────────────────────────────────────
-// DANFE - Documento Auxiliar da Nota Fiscal Eletronica (modelo 55).
-// Layout no padrao DANFE (canhoto, cabecalho emitente/DANFE/chave/barcode/
-// QR, destinatario, itens, totais). pdfmake + marca d'agua de treinamento.
-// (Sem arquivo de referencia do usuario - montado pelo padrao oficial.)
+// DANFE - Documento Auxiliar da Nota Fiscal Eletronica (modelo 55), retrato.
+// Quadros do MOC 7.0, Anexo II (Manual do DANFE):
+// https://www.confaz.fazenda.gov.br/legislacao/arquivo-manuais/moc7-anexo-ii-manual-especificacoes-tecnicas-danfe-codigo-barras.pdf
+//  - o bloco de identificacao (emitente, DANFE, chave) e cabecalho de TODAS as folhas;
+//  - o canhoto fica no fim (item 3.3.1 permite); fatura e ISSQN foram suprimidos (3.3.2 e 3.3.3);
+//  - sem QR Code: ele nao existe no DANFE retrato do modelo 55.
 // ─────────────────────────────────────────────
 
 import { gerarPdfBase64, campo, layoutCaixa } from './base-pdf'
 import { fmtDoc, fmtCep, fmtChave, fmtReal, enderecoLinha, municipioUf } from './formatar'
-import { qrSvg, codigoBarras } from './codigos-visuais'
+import { codigoBarras } from './codigos-visuais'
 import { DadosNfeXml } from '../xml/nfe.xml'
 
-const FINALIDADES: Record<string, string> = { '1': 'Normal', '2': 'Complementar', '3': 'Ajuste', '4': 'Devolucao' }
+const fmtNumero = (n?: string | number) => String(n ?? '').padStart(9, '0').replace(/(\d{3})(?=\d)/g, '$1.')
+const fmtSerie = (s?: string | number) => String(s ?? '0').padStart(3, '0')
+// 2026-12-27T10:20:30-03:00 -> 27/12/2026 (a data do XML ja esta em Brasilia).
+const fmtData = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
+const fmtDecimal = (v: number, min: number, max: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: max })
+
+// Resolve o '*' em pontos: com largura fixa o pdfmake quebra palavras gigantes;
+// com '*' ele alarga a coluna e a tabela sai da folha. 559 = A4 sem as margens.
+function tabela(larguras: Array<string | number>, body: any[], extra: object = {}): any {
+  const fixas = larguras.reduce<number>((soma, l) => soma + (typeof l === 'number' ? l : 0), 0)
+  const livre = 559 - fixas - larguras.length * 6 - (larguras.length + 1) * 0.5
+  const widths = larguras.map((l) => (typeof l === 'number' ? l : livre / larguras.filter((x) => x === '*').length))
+  return { table: { widths, body, ...extra }, layout: layoutCaixa }
+}
+const titulo = (texto: string) => ({ text: texto, fontSize: 6, bold: true, margin: [0, 3, 0, 1] })
+const valor = (rotulo: string, v: number) => campo(rotulo, fmtReal(v))
+
+// Altura reservada ao cabecalho em cada folha (cabe o maior nome/endereco do leiaute).
+const ALTURA_CABECALHO = 148
+
+function cabecalho(d: DadosNfeXml, folha: number, folhas: number): any {
+  const e = d.emit.endereco
+  return {
+    margin: [18, 16, 18, 0],
+    stack: [
+      tabela(
+        ['*', 92, 246],
+        [
+          [
+            {
+              stack: [
+                { text: 'IDENTIFICAÇÃO DO EMITENTE', fontSize: 5, color: '#555' },
+                { text: d.emit.nome ?? '-', bold: true, fontSize: 9, margin: [0, 2, 0, 2] },
+                { text: enderecoLinha(e), fontSize: 6.5 },
+                { text: `${municipioUf(e?.municipio, e?.uf)}  CEP ${fmtCep(e?.cep)}`, fontSize: 6.5 },
+                { text: d.emit.fone ? `Fone: ${d.emit.fone}` : ' ', fontSize: 6.5 },
+              ],
+            },
+            {
+              stack: [
+                { text: 'DANFE', bold: true, fontSize: 13 },
+                { text: 'Documento Auxiliar da Nota Fiscal Eletrônica', fontSize: 5.5 },
+                { text: `0 - ENTRADA   1 - SAÍDA:  ${d.tpNF}`, fontSize: 6.5, bold: true, margin: [0, 5, 0, 5] },
+                { text: `Nº ${fmtNumero(d.numero)}`, fontSize: 8.5, bold: true },
+                { text: `SÉRIE ${fmtSerie(d.serie)}`, fontSize: 8.5, bold: true },
+                { text: `FOLHA ${folha}/${folhas}`, fontSize: 7.5, bold: true },
+              ],
+              alignment: 'center',
+            },
+            {
+              stack: [
+                { ...codigoBarras(d.chave, 238, 34), margin: [0, 2, 0, 4] },
+                { text: 'CHAVE DE ACESSO', fontSize: 5, color: '#555' },
+                { text: fmtChave(d.chave), fontSize: 7.5, bold: true, margin: [0, 0, 0, 5] },
+                { text: 'Consulta de autenticidade no portal nacional da NF-e www.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora (nota de treinamento: não consta no portal)', fontSize: 6, alignment: 'center' },
+              ],
+            },
+          ],
+        ],
+        { heights: [92] },
+      ),
+      tabela(['*', 246], [[campo('NATUREZA DA OPERAÇÃO', d.natOp), campo('PROTOCOLO DE AUTORIZAÇÃO DE USO', `${d.protocolo} - ${fmtData(d.dhRecbto)} ${d.dhRecbto.slice(11, 19)}`)]]),
+      tabela(['*', '*', '*'], [[campo('INSCRIÇÃO ESTADUAL', d.emit.ie), campo('INSCRIÇÃO ESTADUAL DO SUBST. TRIBUTÁRIO', ''), campo('CNPJ / CPF', fmtDoc(d.emit.cnpj ?? d.emit.cpf))]]),
+    ],
+  }
+}
 
 export function gerarDanfe(d: DadosNfeXml): Promise<string> {
-  const qr = qrSvg(`https://www.nfe.fazenda.sp.gov.br/qrcode?chNFe=${d.chave}&tpAmb=2`, 74)
-
-  const itens = d.itens && d.itens.length > 0 ? d.itens : [{ descricao: 'ITEM DE TREINAMENTO', quantidade: 1, valorUnitario: d.valorTotal, valorTotal: d.valorTotal }]
-  const linhasItens = itens.map((item, i) => {
-    const vTotal = item.valorTotal ?? (item.valorUnitario ?? 0) * (item.quantidade ?? 1)
-    return [
-      { text: item.codigo ?? String(i + 1), fontSize: 6 },
-      { text: item.descricao, fontSize: 6 },
-      { text: item.ncm ?? '-', fontSize: 6, alignment: 'center' },
-      { text: item.cfop ?? '5102', fontSize: 6, alignment: 'center' },
-      { text: item.unidade ?? 'UN', fontSize: 6, alignment: 'center' },
-      { text: fmtReal(item.quantidade ?? 1), fontSize: 6, alignment: 'right' },
-      { text: fmtReal(item.valorUnitario ?? vTotal), fontSize: 6, alignment: 'right' },
-      { text: fmtReal(vTotal), fontSize: 6, alignment: 'right' },
-    ]
-  })
+  const colunas: Array<[string, string]> = [
+    ['CÓDIGO', 'left'], ['DESCRIÇÃO DO PRODUTO / SERVIÇO', 'left'], ['NCM/SH', 'center'], ['CSOSN', 'center'], ['CFOP', 'center'], ['UN', 'center'], ['QUANT.', 'right'],
+    ['VALOR UNIT.', 'right'], ['VALOR TOTAL', 'right'], ['BC ICMS', 'right'], ['V. ICMS', 'right'], ['V. IPI', 'right'], ['% ICMS', 'right'], ['% IPI', 'right'],
+  ]
+  const linhasItens = d.itens.map((i) =>
+    [
+      i.codigo, i.descricao, i.ncm, '0102', i.cfop, i.unidade, fmtDecimal(i.quantidade, 2, 4),
+      fmtDecimal(i.valorUnitario, 2, 10), fmtReal(i.valorTotal), '0,00', '0,00', '0,00', '0,00', '0,00',
+    ].map((text, c) => ({ text, fontSize: 5.5, alignment: colunas[c][1] })),
+  )
+  const dest = d.dest
+  const totalProdutos = d.itens.reduce((soma, i) => soma + i.valorTotal, 0)
 
   const content: any[] = [
-    // ── Canhoto ──
+    titulo('DESTINATÁRIO / REMETENTE'),
+    tabela(['*', 110, 75], [[campo('NOME / RAZÃO SOCIAL', dest.nome), campo('CNPJ / CPF', fmtDoc(dest.cnpj ?? dest.cpf)), campo('DATA DA EMISSÃO', fmtData(d.dhEmi))]]),
+    tabela(['*', 120, 60, 75], [[campo('ENDEREÇO', enderecoLinha({ ...dest.endereco, bairro: undefined })), campo('BAIRRO / DISTRITO', dest.endereco?.bairro), campo('CEP', fmtCep(dest.endereco?.cep)), campo('DATA DA SAÍDA/ENTRADA', '')]]),
+    tabela(['*', 90, 24, 110, 75], [[campo('MUNICÍPIO', dest.endereco?.municipio), campo('FONE / FAX', dest.fone), campo('UF', dest.endereco?.uf?.toUpperCase()), campo('INSCRIÇÃO ESTADUAL', dest.ie), campo('HORA DA SAÍDA/ENTRADA', '')]]),
+
+    titulo('CÁLCULO DO IMPOSTO'),
+    tabela(['*', '*', '*', '*', '*'], [[valor('BASE DE CÁLCULO DO ICMS', 0), valor('VALOR DO ICMS', 0), valor('BASE DE CÁLC. DO ICMS ST', 0), valor('VALOR DO ICMS ST', 0), valor('VALOR TOTAL DOS PRODUTOS', totalProdutos)]]),
+    tabela(['*', '*', '*', '*', '*', '*'], [[valor('VALOR DO FRETE', 0), valor('VALOR DO SEGURO', 0), valor('DESCONTO', 0), valor('OUTRAS DESPESAS', 0), valor('VALOR DO IPI', 0), valor('VALOR TOTAL DA NOTA', d.valorTotal)]]),
+
+    titulo('TRANSPORTADOR / VOLUMES TRANSPORTADOS'),
+    tabela(['*', 115, 55, 55, 20, 85], [[campo('NOME / RAZÃO SOCIAL', ''), campo('FRETE POR CONTA', '9 - Sem Ocorrência de Transporte'), campo('CÓDIGO ANTT', ''), campo('PLACA', ''), campo('UF', ''), campo('CNPJ / CPF', '')]]),
+    tabela(['*', 150, 20, 85], [[campo('ENDEREÇO', ''), campo('MUNICÍPIO', ''), campo('UF', ''), campo('INSCRIÇÃO ESTADUAL', '')]]),
+    tabela(['*', '*', '*', '*', '*', '*'], [[campo('QUANTIDADE', ''), campo('ESPÉCIE', ''), campo('MARCA', ''), campo('NUMERAÇÃO', ''), campo('PESO BRUTO', ''), campo('PESO LÍQUIDO', '')]]),
+
+    titulo('DADOS DOS PRODUTOS / SERVIÇOS'),
+    tabela(
+      [34, '*', 33, 22, 18, 20, 36, 44, 42, 26, 24, 22, 20, 18],
+      [colunas.map(([text, alignment]) => ({ text, alignment, fontSize: 4.5, bold: true, fillColor: '#e8e8e8' })), ...linhasItens],
+      { headerRows: 1, dontBreakRows: true },
+    ),
+
+    titulo('DADOS ADICIONAIS'),
+    tabela(
+      ['*', 180],
+      [
+        [
+          {
+            stack: [
+              { text: 'INFORMAÇÕES COMPLEMENTARES', fontSize: 5, color: '#555' },
+              ...(d.chaveReferenciada ? [{ text: `NF-e referenciada: ${fmtChave(d.chaveReferenciada)}`, fontSize: 6.5 }] : []),
+              { text: d.infAdic || ' ', fontSize: 6.5 },
+              { text: 'NF-e EMITIDA EM AMBIENTE DE TREINAMENTO - SEM VALOR FISCAL', fontSize: 6.5, bold: true, margin: [0, 3, 0, 0] },
+            ],
+          },
+          { text: 'RESERVADO AO FISCO', fontSize: 5, color: '#555' },
+        ],
+      ],
+      { heights: [45] },
+    ),
+
+    // Canhoto: nao pode partir entre duas folhas.
     {
-      table: {
-        widths: ['*', 120],
-        body: [
+      unbreakable: true,
+      margin: [0, 8, 0, 0],
+      ...tabela(
+        [130, '*', 90],
+        [
           [
-            { text: `RECEBEMOS DE ${d.emit.nome ?? '-'} OS PRODUTOS CONSTANTES DA NOTA FISCAL INDICADA AO LADO`, fontSize: 5.5 },
-            { stack: [{ text: 'NF-e Nº', fontSize: 5, color: '#555' }, { text: `${d.numero ?? '-'}  SERIE ${d.serie ?? '1'}`, fontSize: 8, bold: true }] },
+            { text: `RECEBEMOS DE ${d.emit.nome ?? '-'} OS PRODUTOS E/OU SERVIÇOS CONSTANTES DA NOTA FISCAL ELETRÔNICA INDICADA AO LADO`, fontSize: 5.5, colSpan: 2 },
+            {},
+            { text: `NF-e\nNº ${fmtNumero(d.numero)}\nSÉRIE ${fmtSerie(d.serie)}`, fontSize: 8, bold: true, alignment: 'center', rowSpan: 2 },
           ],
-          [{ text: 'DATA DE RECEBIMENTO / IDENTIFICACAO E ASSINATURA DO RECEBEDOR', fontSize: 5.5, colSpan: 2 }, {}],
+          [{ text: 'DATA DE RECEBIMENTO', fontSize: 5 }, { text: 'IDENTIFICAÇÃO E ASSINATURA DO RECEBEDOR', fontSize: 5 }, {}],
         ],
-      },
-      layout: layoutCaixa,
-    },
-    { text: ' ', fontSize: 3 },
-
-    // ── Cabecalho ──
-    {
-      table: {
-        widths: ['*', 130, 90],
-        body: [
-          [
-            {
-              stack: [
-                { text: d.emit.nome ?? '-', bold: true, fontSize: 11 },
-                { text: enderecoLinha(d.emit.endereco), fontSize: 6.5 },
-                { text: `${municipioUf(d.emit.endereco?.municipio, d.emit.endereco?.uf)}  CEP ${fmtCep(d.emit.endereco?.cep)}`, fontSize: 6.5 },
-                { text: `CNPJ: ${fmtDoc(d.emit.cnpj)}   IE: ${d.emit.ie ?? '-'}`, fontSize: 6.5 },
-              ],
-            },
-            {
-              stack: [
-                { text: 'DANFE', bold: true, fontSize: 14, alignment: 'center' },
-                { text: 'Documento Auxiliar da Nota Fiscal Eletronica', fontSize: 5.5, alignment: 'center' },
-                { text: ' ', fontSize: 2 },
-                { table: { widths: ['*', '*'], body: [[campo('MODELO', '55'), campo('SERIE', d.serie ?? '1')], [campo('NUMERO', d.numero), campo('FINALIDADE', FINALIDADES[d.finNFe] ?? d.finNFe)]] }, layout: layoutCaixa },
-              ],
-            },
-            { svg: qr, width: 74, alignment: 'center' },
-          ],
-        ],
-      },
-      layout: layoutCaixa,
-    },
-
-    // ── Barcode + chave ──
-    {
-      table: {
-        widths: ['*'],
-        body: [[{ stack: [{ ...codigoBarras(d.chave, 520, 30), alignment: 'center' }, { text: 'CHAVE DE ACESSO', fontSize: 5, color: '#555' }, { text: fmtChave(d.chave), fontSize: 8, bold: true }, { text: `PROTOCOLO DE AUTORIZACAO: ${d.protocolo}  ${d.dhRecbto.replace('T', ' ').slice(0, 19)}`, fontSize: 6.5 }, { text: 'Consulta em www.nfe.fazenda.gov.br (AMBIENTE DE TREINAMENTO)', fontSize: 6, italics: true }] }]],
-      },
-      layout: layoutCaixa,
-    },
-
-    // ── Natureza / operacao ──
-    { table: { widths: ['*', 'auto'], body: [[campo('NATUREZA DA OPERACAO', d.natOp ?? 'VENDA DE MERCADORIA'), campo('DATA EMISSAO', d.dhEmi.replace('T', ' ').slice(0, 19))]] }, layout: layoutCaixa },
-
-    // ── Destinatario ──
-    {
-      margin: [0, 2, 0, 0],
-      table: {
-        widths: ['*', 'auto', 'auto'],
-        body: [
-          [campo('DESTINATARIO', d.dest.nome), campo('CNPJ/CPF', fmtDoc(d.dest.cnpj ?? d.dest.cpf)), campo('IE', d.dest.ie)],
-          [campo('ENDERECO', enderecoLinha(d.dest.endereco)), campo('MUNICIPIO/UF', municipioUf(d.dest.endereco?.municipio, d.dest.endereco?.uf)), campo('CEP', fmtCep(d.dest.endereco?.cep))],
-        ],
-      },
-      layout: layoutCaixa,
-    },
-
-    // ── Itens ──
-    {
-      margin: [0, 2, 0, 0],
-      table: {
-        headerRows: 1,
-        widths: [24, '*', 42, 28, 24, 40, 48, 52],
-        body: [
-          [
-            { text: 'COD', fontSize: 5.5, bold: true, fillColor: '#e8e8e8' },
-            { text: 'DESCRICAO DO PRODUTO/SERVICO', fontSize: 5.5, bold: true, fillColor: '#e8e8e8' },
-            { text: 'NCM', fontSize: 5.5, bold: true, fillColor: '#e8e8e8', alignment: 'center' },
-            { text: 'CFOP', fontSize: 5.5, bold: true, fillColor: '#e8e8e8', alignment: 'center' },
-            { text: 'UN', fontSize: 5.5, bold: true, fillColor: '#e8e8e8', alignment: 'center' },
-            { text: 'QTD', fontSize: 5.5, bold: true, fillColor: '#e8e8e8', alignment: 'right' },
-            { text: 'V.UNIT', fontSize: 5.5, bold: true, fillColor: '#e8e8e8', alignment: 'right' },
-            { text: 'V.TOTAL', fontSize: 5.5, bold: true, fillColor: '#e8e8e8', alignment: 'right' },
-          ],
-          ...linhasItens,
-        ],
-      },
-      layout: layoutCaixa,
-    },
-
-    // ── Totais ──
-    {
-      margin: [0, 2, 0, 0],
-      table: { widths: ['*', '*', '*'], body: [[campo('BASE DE CALCULO ICMS', 'R$ 0,00'), campo('VALOR DO ICMS', 'R$ 0,00'), { stack: [{ text: 'VALOR TOTAL DA NOTA', fontSize: 5, color: '#555' }, { text: `R$ ${fmtReal(d.valorTotal)}`, fontSize: 11, bold: true }] }]] },
-      layout: layoutCaixa,
-    },
-
-    // ── Info complementares ──
-    {
-      margin: [0, 2, 0, 0],
-      table: { widths: ['*'], body: [[{ stack: [{ text: 'INFORMACOES COMPLEMENTARES', bold: true, fontSize: 6.5 }, { text: d.infAdic ?? 'Documento emitido em ambiente de treinamento, sem valor fiscal.', fontSize: 6 }] }]] },
-      layout: layoutCaixa,
+        { heights: [10, 24] },
+      ),
     },
   ]
 
-  return gerarPdfBase64({ content })
+  return gerarPdfBase64({
+    content,
+    pageMargins: [18, ALTURA_CABECALHO, 18, 26],
+    header: (folha: number, folhas: number) => cabecalho(d, folha, folhas),
+  })
 }

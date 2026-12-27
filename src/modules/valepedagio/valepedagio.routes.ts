@@ -28,11 +28,13 @@ O codigo do vale vem em \`chaveAcesso\` — e ele que se informa em \`valePedagi
 na emissao do MDF-e.
 
 **Validacoes reais aplicadas**
-- **Pagamento em especie/dinheiro e VEDADO** (so modelos habilitados pela ANTT) -> rejeicao **VP-103**
+- \`formaPagamento\` so aceita os modelos habilitados pela ANTT: **TAG**, **OCR** ou **LEITURA DE PLACA**.
+  Especie, cartao e cupom (extintos em 31/12/2024) -> rejeicao **VP-103**
 - Deve ser fornecido **ate o embarque**: se \`dataEmbarque\` ja passou -> rejeicao **VP-102**
 - CNPJ do contratante -> **VP-100** · documento do transportador -> **VP-101**
 - Veiculo/eixos -> **VP-104** · rota -> **VP-105** · valor -> **VP-106**
 
+Os codigos \`VP-xxx\` sao **proprios deste sandbox** (nao ha tabela oficial conhecida).
 Use \`_simular\` com qualquer codigo de \`GET /catalogos/vale-pedagio\`.
         `.trim(),
         body: schemaEmitirVp,

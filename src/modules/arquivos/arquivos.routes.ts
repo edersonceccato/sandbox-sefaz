@@ -110,7 +110,7 @@ No Swagger UI, use o botao **Download file** que aparece na resposta.
         summary: 'Baixar o XML do evento (cancelamento/encerramento)',
         description: `
 Devolve o XML do evento registrado no documento — \`procEventoNFe\`, \`procEventoCTe\` ou
-\`procEventoMDFe\` (tpEvento **110111** cancelamento, **110112** encerramento do MDF-e).
+\`procEventoMDFe\` (tpEvento **110111** cancelamento, **110112** encerramento do MDF-e) ou o evento **e101101** da NFS-e.
 
 So existe **depois** de cancelar (ou encerrar, no caso do MDF-e).
         `.trim(),

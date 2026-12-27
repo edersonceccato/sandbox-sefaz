@@ -70,11 +70,25 @@ export function rejeicaoCancelamento(codigo: Codigo): RespostaCancelamento {
 // Lanca BadRequest (400) se o codigo pedido nao existir no catalogo do documento.
 export function resolverSimulacao(catalogo: Catalogo, simular?: string | number | null): Codigo | null {
   if (simular === undefined || simular === null || simular === '') return null
-  const codigo = catalogo[String(simular)]
+  // hasOwn: evita que "constructor" etc. resolva para algo do prototipo.
+  const codigo = Object.hasOwn(catalogo, String(simular)) ? catalogo[String(simular)] : undefined
   if (!codigo) {
     throw new BadRequest(`Codigo _simular '${simular}' nao existe no catalogo deste documento`)
   }
   return codigo
+}
+
+// Outros codigos de sucesso que cada operacao aceita via _simular, alem do padrao.
+const SUCESSOS_EQUIVALENTES: Record<string, string[]> = {
+  '100': ['150'], // autorizado / autorizado fora de prazo
+  '101': ['135', '136', '151', '155'], // cancelado / evento registrado / fora de prazo
+}
+
+// Impede forcar o sucesso de OUTRA operacao (ex.: emitir com "Cancelamento homologado").
+export function conferirSucessoSimulado(simulado: Codigo | null, codigoPadrao: string): void {
+  if (!simulado?.sucesso || simulado.cstat === codigoPadrao) return
+  if (SUCESSOS_EQUIVALENTES[codigoPadrao]?.includes(simulado.cstat)) return
+  throw new BadRequest(`Codigo _simular '${simulado.cstat}' (${simulado.mensagem}) nao se aplica a esta operacao`)
 }
 
 interface OpcoesEmissao {
@@ -92,6 +106,7 @@ interface OpcoesEmissao {
 // Orquestra a emissao: aplica _simular, roda validacoes, persiste e responde.
 export async function processarEmissao(opcoes: OpcoesEmissao): Promise<RespostaEmissao> {
   const simulado = resolverSimulacao(opcoes.catalogo, opcoes.simular)
+  conferirSucessoSimulado(simulado, opcoes.codigoSucessoPadrao)
 
   // Se o usuario forcou uma rejeicao via _simular, devolve na hora.
   if (simulado && !simulado.sucesso) {

@@ -5,6 +5,7 @@
 // payloads simples ou completos.
 // ─────────────────────────────────────────────
 
+import { limparDocumento } from '../utils/validadores'
 import { z } from 'zod'
 
 export const schemaEndereco = z.object({
@@ -35,7 +36,7 @@ export type DadosParticipante = z.infer<typeof schemaParticipante>
 // no formato que os geradores de XML/PDF esperam.
 export function participanteParaXml(p?: DadosParticipante) {
   if (!p) return undefined
-  const doc = (p.documento ?? '').replace(/\D/g, '')
+  const doc = limparDocumento(p.documento ?? '')
   return {
     cnpj: doc.length === 14 ? doc : undefined,
     cpf: doc.length === 11 ? doc : undefined,

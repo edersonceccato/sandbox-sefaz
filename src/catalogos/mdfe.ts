@@ -1,72 +1,42 @@
 // ─────────────────────────────────────────────
 // Catalogo de cStat do MDF-e (modelo 58) - AMBIENTE DE TREINAMENTO
-// Fonte: tabela de cStat do MDF-e (familia SEFAZ). Codigo especifico
-// confirmado em fonte publica:
-//   - 132: "Encerramento de MDF-e homologado"
+//
+// 1) Rejeicoes: tabela oficial completa (MOC 3.00b + NTs) em ./mdfe-moc300.ts.
+// 2) Abaixo: situacoes de sucesso do MDF-e e dos eventos, citadas no MOC 3.00b
+//    Visao Geral (itens 4.3.6, 5.1.7, 6.1.2 e 6.2.2).
+//
+// Sairam do catalogo antigo codigos que nao existem no MOC do MDF-e (110, 150,
+// 396, 410, 420, 421, 450, 489, 494, 501, 595, 999...) ou que tinham outro
+// significado: 112, 301, 539 (= duplicidade com diferenca na chave) e 598.
 // NAO foram inventados codigos.
 // ─────────────────────────────────────────────
 
 import { montarCatalogo } from './tipos'
+import { REJEICOES_MDFE_MOC300 } from './mdfe-moc300'
 
-const MAPA_MDFE: Record<string, string> = {
+const SITUACOES_MDFE: Record<string, string> = {
   '100': 'Autorizado o uso do MDF-e',
   '101': 'Cancelamento de MDF-e homologado',
-  '103': 'Lote recebido com sucesso',
-  '104': 'Lote processado',
-  '105': 'Lote em processamento',
-  '107': 'Servico em Operacao',
-  '108': 'Servico Paralisado Momentaneamente (curto prazo)',
-  '109': 'Servico Paralisado sem Previsao',
-  '110': 'Uso Denegado',
-  '112': 'Encerramento de MDF-e homologado fora de prazo',
   '132': 'Encerramento de MDF-e homologado',
   '134': 'Evento registrado com alerta para a situacao do MDF-e',
   '135': 'Evento registrado e vinculado ao MDF-e',
   '136': 'Evento registrado, mas nao vinculado ao MDF-e',
-  '150': 'Autorizado o uso do MDF-e, autorizacao fora de prazo',
-  '203': 'Rejeicao: Emissor nao habilitado para emissao do MDF-e',
-  '204': 'Rejeicao: Duplicidade de MDF-e',
-  '207': 'Rejeicao: CNPJ do emitente invalido',
-  '209': 'Rejeicao: IE do emitente invalida',
-  '215': 'Rejeicao: Falha no schema XML',
-  '217': 'Rejeicao: MDF-e nao consta na base de dados da SEFAZ',
-  '218': 'Rejeicao: MDF-e ja esta cancelado na base de dados da SEFAZ',
-  '220': 'Rejeicao: Prazo de cancelamento superior ao previsto na Legislacao',
-  '226': 'Rejeicao: Codigo da UF do Emitente diverge da UF autorizadora',
-  '228': 'Rejeicao: Data de Emissao muito atrasada',
-  '236': 'Rejeicao: Chave de Acesso com digito verificador invalido',
-  '243': 'Rejeicao: XML Mal Formado',
-  '252': 'Rejeicao: Ambiente informado diverge do Ambiente de recebimento',
-  '297': 'Rejeicao: Assinatura difere do calculado',
-  '301': 'Uso Denegado: Irregularidade fiscal do emitente',
-  '396': 'Rejeicao: MDF-e deve conter ao menos um documento (CT-e/NF-e) vinculado',
-  '410': 'Rejeicao: UF informada no campo cUF nao e atendida pelo Web Service',
-  '420': 'Rejeicao: Cancelamento para MDF-e ja cancelado',
-  '421': 'Rejeicao: MDF-e ja encerrado, operacao nao permitida',
-  '450': 'Rejeicao: Modelo do MDF-e diferente de 58',
-  '489': 'Rejeicao: CNPJ informado invalido (DV ou zeros)',
-  '494': 'Rejeicao: Chave de Acesso inexistente',
-  '501': 'Rejeicao: Pedido de Cancelamento intempestivo',
-  '539': 'Rejeicao: MDF-e ja possui evento de Encerramento',
-  '595': 'Rejeicao: Obrigatoria a informacao da justificativa do evento',
-  '598': 'Rejeicao: MDF-e emitido em ambiente de homologacao',
-  '999': 'Rejeicao: Erro nao catalogado',
 }
 
-export const CATALOGO_MDFE = montarCatalogo(MAPA_MDFE)
+export const CATALOGO_MDFE = montarCatalogo({ ...SITUACOES_MDFE, ...REJEICOES_MDFE_MOC300 })
 
-// Codigos-chave usados nas regras de negocio do MDF-e.
+// Codigos-chave usados nos fluxos do MDF-e e dos eventos.
 export const CODIGOS_MDFE = {
   AUTORIZADO: '100',
   CANCELAMENTO_HOMOLOGADO: '101',
   ENCERRAMENTO_HOMOLOGADO: '132',
-  CNPJ_EMITENTE_INVALIDO: '207',
   NAO_CONSTA: '217',
   JA_CANCELADO: '218',
   PRAZO_CANCELAMENTO_EXCEDIDO: '220',
-  SEM_DOCUMENTO_VINCULADO: '396',
-  JA_ENCERRADO: '421',
-  JA_POSSUI_ENCERRAMENTO: '539',
-  CANCELAMENTO_INTEMPESTIVO: '501',
-  JUSTIFICATIVA_OBRIGATORIA: '595',
+  CHAVE_INVALIDA: '236',
+  JA_ENCERRADO: '609',
+  // Justificativa fora de 15 a 255 caracteres (TJust) falha no schema do evento.
+  FALHA_SCHEMA_EVENTO: '630',
+  // Segundo evento do mesmo tipo (mesmo nSeqEvento) para a mesma chave.
+  DUPLICIDADE_EVENTO: '631',
 } as const

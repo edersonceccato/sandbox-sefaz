@@ -26,7 +26,8 @@ export interface DadosComprovanteCiot {
 }
 
 export function gerarComprovanteCiot(d: DadosComprovanteCiot): Promise<string> {
-  const qr = qrSvg(`https://ciot.antt.gov.br/consulta?ciot=${d.ciot}`, 72)
+  // Pagina oficial de consulta (o CIOT simulado nao existe la).
+  const qr = qrSvg('https://consultapublica.antt.gov.br/Site/ConsultaCIOT.aspx', 72)
   const content: any[] = [
     {
       table: {
@@ -36,7 +37,7 @@ export function gerarComprovanteCiot(d: DadosComprovanteCiot): Promise<string> {
             {
               stack: [
                 { text: 'CIOT - Codigo Identificador da Operacao de Transporte', bold: true, fontSize: 11 },
-                { text: 'Comprovante de Declaracao - ANTT (Resolucao nº 6.078)', fontSize: 6.5 },
+                { text: 'Comprovante de Declaracao - ANTT (Resolucao nº 6.078/2026)', fontSize: 6.5 },
               ],
             },
             { svg: qr, width: 72 },
@@ -69,7 +70,7 @@ export function gerarComprovanteCiot(d: DadosComprovanteCiot): Promise<string> {
         widths: ['*', '*', '*'],
         body: [
           [campo('VEICULO (PLACA)', d.veiculoPlaca), campo('ORIGEM', d.origem), campo('DESTINO', d.destino)],
-          [campo('PESO (KG)', fmtReal(d.pesoKg)), campo('VALOR DO FRETE', `R$ ${fmtReal(d.valorFrete)}`), campo('FORMA DE PAGAMENTO', d.formaPagamento)],
+          [campo('PESO (KG)', d.pesoKg === undefined ? undefined : fmtReal(d.pesoKg)), campo('VALOR DO FRETE', `R$ ${fmtReal(d.valorFrete)}`), campo('FORMA DE PAGAMENTO', d.formaPagamento)],
         ],
       },
       layout: layoutCaixa,
@@ -99,7 +100,8 @@ export interface DadosComprovanteVpo {
 }
 
 export function gerarComprovanteVpo(d: DadosComprovanteVpo): Promise<string> {
-  const qr = qrSvg(`https://valepedagio.antt.gov.br/consulta?codigo=${d.codigo}`, 72)
+  // Nao ha pagina publica de consulta do VPO: o QR leva so o identificador.
+  const qr = qrSvg(d.codigo, 72)
   const content: any[] = [
     {
       table: {
@@ -150,7 +152,7 @@ export function gerarComprovanteVpo(d: DadosComprovanteVpo): Promise<string> {
     },
     {
       margin: [0, 3, 0, 0],
-      table: { widths: ['*'], body: [[{ text: 'Vale-Pedagio emitido em ambiente de treinamento, sem valor legal. Antecipacao em especie nao permitida (regra ANTT).', fontSize: 6.5, italics: true }]] },
+      table: { widths: ['*'], body: [[{ text: 'Vale-Pedagio emitido em ambiente de treinamento, sem valor legal. Antecipacao em especie, cartao ou cupom nao permitida (regra ANTT).', fontSize: 6.5, italics: true }]] },
       layout: layoutCaixa,
     },
   ]

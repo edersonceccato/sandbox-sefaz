@@ -6,7 +6,7 @@
 //   BASE_URL=http://localhost:3333 npx tsx scripts/testar-erros-cte.ts
 // ─────────────────────────────────────────────
 
-import { EXEMPLO_EMITIR_CTE, EXEMPLO_EMITIR_NFE } from '../src/docs/exemplos'
+import { EXEMPLO_EMITIR_CTE, EXEMPLO_EMITIR_MDFE, EXEMPLO_EMITIR_NFE } from '../src/docs/exemplos'
 import { calcularDvModulo11 } from '../src/shared/utils/chave-acesso'
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:3333'
@@ -24,8 +24,13 @@ const chave43 = '35' + '2612' + '11222333000181' + '57' + '001' + '000999999' + 
 const CHAVE_CTE_INEXISTENTE = chave43 + calcularDvModulo11(chave43)
 const CHAVE_DV_ERRADO = chave43 + ((calcularDvModulo11(chave43) + 1) % 10)
 
-async function post(rota: string, corpo: Payload) {
+async function post(rota: string, corpo: Payload): Promise<Payload> {
   const r = await fetch(`${BASE}${rota}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) })
+  if (r.status === 429) {
+    // Limite de requisicoes por minuto da API: espera a janela e tenta de novo.
+    await new Promise((ok) => setTimeout(ok, 5000))
+    return post(rota, corpo)
+  }
   return { http: r.status, ...(await r.json()) }
 }
 
@@ -93,7 +98,7 @@ async function main() {
   // CFOP
   await esperar('CFOP de venda (nao e transporte)', com((p) => (p.cfop = '5102')), '676')
   await esperar('CFOP 6358 (nao existe)', com((p) => (p.cfop = '6358')), '676')
-  await esperar('CFOP 6949 (nao e de transporte)', com((p) => (p.cfop = '6949')), '676')
+  await esperar('CFOP 6949 (consta da relacao do MOC)', com((p) => (p.cfop = '6949')), '100')
   await esperar('CFOP 6351 (transporte p/ transportadora)', com((p) => (p.cfop = '6351')), '100')
   await esperar('CFOP 5353 em prestacao interestadual', com((p) => (p.cfop = '5353')), '519')
   await esperar('CFOP 7358 sem destino exterior', com((p) => (p.cfop = '7358')), '519')
@@ -116,7 +121,17 @@ async function main() {
   await esperar('chave de NF-e com DV errado', com((p) => (p.documentos = [{ tipo: 'NFE', chave: CHAVE_DV_ERRADO }])), '843')
   await esperar('NF-e duplicada', com((p) => p.documentos.push(p.documentos[0])), '527')
   await esperar('chave do CT-e anterior invalida', com((p) => { p.tpServico = '1'; p.documentos.push({ tipo: 'CTE', chave: CHAVE_DV_ERRADO }) }), '844')
-  await esperar('subcontratacao com CT-e anterior', com((p) => { p.tpServico = '1'; p.documentos.push({ tipo: 'CTE', chave: CHAVE_CTE_INEXISTENTE }) }), '100')
+  await esperar('subcontratacao com CT-e anterior', com((p) => { p.tpServico = '1'; p.tomador = 'remetente'; p.documentos.push({ tipo: 'CTE', chave: CHAVE_CTE_INEXISTENTE }) }), '100')
+
+  await esperar('CT-e anterior emitido por quem nao e o tomador', com((p) => { p.tpServico = '1'; p.documentos.push({ tipo: 'CTE', chave: CHAVE_CTE_INEXISTENTE }) }), '745')
+  await esperar('CT-e anterior repetido', com((p) => { p.tpServico = '2'; p.tomador = 'remetente'; p.documentos.push({ tipo: 'CTE', chave: CHAVE_CTE_INEXISTENTE }, { tipo: 'CTE', chave: CHAVE_CTE_INEXISTENTE }) }), '543')
+  await esperar('NF-e e outros documentos no mesmo CT-e', com((p) => p.documentos.push({ tipo: 'OUTROS', numero: '1' })), '215')
+  await esperar('mais de 2000 documentos', com((p) => (p.documentos = Array(2001).fill(p.documentos[0]))), '601')
+  const multimodal = (alterar: (p: Payload) => void = () => {}) =>
+    com((p) => { p.tpServico = '4'; p.tomador = 'expedidor'; p.expedidor = p.remetente; p.recebedor = p.destinatario; p.documentos = [{ tipo: 'CTE', chave: CHAVE_CTE_INEXISTENTE }]; alterar(p) })
+  await esperar('vinculado a multimodal', multimodal(), '100')
+  await esperar('multimodal sem o CT-e do OTM', multimodal((p) => (p.documentos = [])), '651')
+  await esperar('multimodal com chave invalida', multimodal((p) => (p.documentos[0].chave = CHAVE_DV_ERRADO)), '845')
 
   // Modal rodoviario (ANTT)
   await esperar('RNTRC com formato invalido', com((p) => (p.rntrc = '123')), '580')
@@ -129,15 +144,76 @@ async function main() {
   await esperar('complemento de CT-e inexistente', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = CHAVE_CTE_INEXISTENTE }), '267')
   await esperar('complemento com outro remetente', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = chaveBase; p.remetente.documento = '11444777000161' }), '800')
   await esperar('complemento com outro tipo de servico', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = chaveBase; p.tpServico = '1'; p.documentos.push({ tipo: 'CTE', chave: CHAVE_CTE_INEXISTENTE }) }), '835')
-  await esperar('complemento correto', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = chaveBase }), '100')
+  const baseCompl = (await esperar('CT-e para complementar', clone(), '100')).chaveAcesso as string
+  const complemento = await esperar('complemento correto (sem carga, documentos e RNTRC)', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = baseCompl; delete p.carga; delete p.documentos; delete p.rntrc }), '100')
+  await esperar('complemento com outra IE do emitente', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = baseCompl; p.emitente.ie = '110042490114' }), '805')
+  await esperar('substituto de CT-e complementado', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = baseCompl }), '659')
+  for (let i = 2; i <= 10; i++) await post('/cte/emitir', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = baseCompl }))
+  await esperar('decimo primeiro complemento', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = baseCompl }), '520')
   await esperar('substituto de CT-e inexistente', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = CHAVE_CTE_INEXISTENTE }), '568')
   await esperar('substituto com outra IE do emitente', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase; p.emitente.ie = '110042490114' }), '553')
   await esperar('substituto com outra UF de termino', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase; p.terminoPrestacao = { codMunicipio: '3304557', uf: 'RJ' }; p.destinatario.endereco.codMunicipio = '3304557'; p.destinatario.endereco.uf = 'RJ' }), '560')
+  await esperar('substituto com outro tomador', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase; p.tomador = 'remetente' }), '738')
+  await esperar('substituto com outros documentos', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase; p.documentos = [{ tipo: 'OUTROS', numero: '1' }] }), '734')
   await esperar('substituto correto', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase }), '100')
+  await esperar('CT-e substituido duas vezes', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = chaveBase }), '570')
+  await esperar('complemento de CT-e substituido', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = chaveBase }), '657')
 
   const paraCancelar = await esperar('CT-e para cancelar', clone(), '100')
   await esperar('cancelamento', { chaveAcesso: paraCancelar.chaveAcesso, justificativa: 'Cancelamento de teste das rejeicoes' }, '101', '/cte/cancelar')
   await esperar('substituto de CT-e cancelado', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = paraCancelar.chaveAcesso }), '569')
+
+  // Cancelamento (MOC CT-e 4.00 - Visao Geral, itens 5.1.5 e 6.2.1)
+  const cancelar = (nome: string, chaveAcesso: string, cstat: string, justificativa = 'Cancelamento de teste das rejeicoes') =>
+    esperar(nome, { chaveAcesso, justificativa }, cstat, '/cte/cancelar')
+  await cancelar('cancelar de novo', paraCancelar.chaveAcesso, '218')
+  await cancelar('cancelar CT-e inexistente', CHAVE_CTE_INEXISTENTE, '217')
+  await cancelar('cancelar com chave de DV errado', CHAVE_DV_ERRADO, '236')
+  await cancelar('justificativa com 14 caracteres', base.chaveAcesso, '630', 'x'.repeat(14))
+  await cancelar('justificativa com 256 caracteres', base.chaveAcesso, '630', 'x'.repeat(256))
+  await cancelar('CT-e com substituto', base.chaveAcesso, '576')
+  await cancelar('CT-e com complementar', baseCompl, '660')
+  await cancelar('cancelar o complementar', complemento.chaveAcesso, '101')
+  const orig = await esperar('CT-e para substituir', clone(), '100')
+  const substituto = await esperar('substituto', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = orig.chaveAcesso }), '100')
+  await cancelar('cancelar CT-e substituto', substituto.chaveAcesso, '574')
+  const evento = await (await fetch(`${BASE}/documentos/${paraCancelar.chaveAcesso}/evento`)).text()
+  if (!evento.includes(`Id="ID110111${paraCancelar.chaveAcesso}001"`)) { falhas++; console.log('FALHA Id do evento de cancelamento fora do leiaute') }
+
+  // CT-e em MDF-e autorizado (528), liberado ao encerrar ou cancelar o MDF-e
+  for (const acao of ['encerrar', 'cancelar']) {
+    const cte = await esperar(`CT-e para MDF-e (${acao})`, clone(), '100')
+    const mdfe = await post('/mdfe/emitir', { ...EXEMPLO_EMITIR_MDFE, documentos: [{ ...EXEMPLO_EMITIR_MDFE.documentos[0], chave: cte.chaveAcesso }] })
+    if (mdfe.cstat !== '100') { falhas++; console.log('FALHA emissao do MDF-e:', mdfe.cstat, mdfe.mensagem ?? mdfe.message) }
+    await cancelar('CT-e em MDF-e autorizado', cte.chaveAcesso, '528')
+    await post(`/mdfe/${acao}`, { chaveAcesso: mdfe.chaveAcesso, justificativa: 'Cancelamento de teste das rejeicoes', ufEncerramento: 'MT', municipioEncerramento: '5108402' })
+    await cancelar(`CT-e apos ${acao} o MDF-e`, cte.chaveAcesso, '101')
+  }
+
+  // XML: grupos do leiaute 4.00 (conferidos contra o XSD oficial PL_CTe_400)
+  const contem = async (nome: string, corpo: Payload, ...trechos: string[]) => {
+    const r = await esperar(nome, corpo, '100')
+    for (const trecho of trechos) if (!String(r.xml).includes(trecho)) { falhas++; console.log(`FALHA ${nome}: XML sem ${trecho}`) }
+  }
+  await contem('XML do exemplo', clone(), '<ide><cUF>', '<cMunEnv>', '<toma3><toma>3</toma></toma3>', '<ICMS00>', '<IBSCBS>', '<indIEToma>9<')
+  await contem('XML com toma4', com((p) => { p.tomador = 'outros'; p.tomadorOutros = { ...p.remetente, documento: '11444777000161', ie: '110042490114' } }), '<toma4><toma>4</toma><CNPJ>11444777000161<', '<enderToma>', '<indIEToma>1<')
+  await contem('XML do ICMS isento', com((p) => (p.icms = { cst: '40' })), '<ICMS45><CST>40</CST></ICMS45>')
+  await contem('XML do Simples Nacional', com((p) => (p.icms = { cst: 'SN' })), '<ICMSSN><CST>90</CST><indSN>1</indSN></ICMSSN>', '<CRT>1</CRT>')
+  await contem('XML do ICMS com BC reduzida', com((p) => (p.icms = { cst: '20', pRedBC: 20, vBC: 100, pICMS: 7 })), '<ICMS20><CST>20</CST><pRedBC>20.00</pRedBC><vBC>100.00</vBC><pICMS>7.00</pICMS><vICMS>7.00</vICMS></ICMS20>')
+  await contem('XML com caracteres reservados', com((p) => (p.emitente.nome = 'A & B <"C">')), '<xNome>A &amp; B &lt;&quot;C&quot;&gt;</xNome>')
+  await contem('XML do substituto', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = substituto.chaveAcesso }), `<infCteSub><chCte>${substituto.chaveAcesso}</chCte></infCteSub>`)
+  await esperar('CST do ICMS inexistente', com((p) => (p.icms.cst = '99')), '215')
+  await esperar('CST 20 sem pRedBC', com((p) => (p.icms.cst = '20')), '215')
+  await esperar('UF inexistente', com((p) => (p.destinatario.endereco.uf = 'XX')), '215')
+  await esperar('ICMS com diferenca de exatos 1 centavo', com((p) => (p.icms = { cst: '00', vBC: 1000, pICMS: 7, vICMS: 70.01 })), '100')
+  await esperar('termino deduzido do destinatario valida o CFOP', com((p) => { delete p.terminoPrestacao; p.cfop = '5353' }), '519')
+  await esperar('serie nao numerica', com((p) => (p.serie = 'ABC')), '400')
+  await esperar('valor maior que o campo do leiaute', com((p) => (p.valorTotal = 1e15)), '400')
+
+  await esperar('_simular servico paralisado', com((p) => (p._simular = '108')), '108')
+  await esperar('_simular codigo que nao existe', com((p) => (p._simular = '0000')), '400')
+  const juntos = await Promise.all(Array.from({ length: 10 }, () => post('/cte/emitir', clone())))
+  if (new Set(juntos.map((r) => r.chaveAcesso?.slice(22, 34))).size !== 10) { falhas++; console.log('FALHA emissoes simultaneas repetiram a numeracao') }
 
   // Documento cancelado na base do sandbox
   const nfe = await post('/nfe/emitir', EXEMPLO_EMITIR_NFE)
@@ -145,8 +221,12 @@ async function main() {
   await esperar('NF-e cancelada transportada', com((p) => (p.documentos = [{ tipo: 'NFE', chave: nfe.chaveAcesso }])), '652')
 
   // Duplicidade
-  await esperar('numero 777001 (primeiro)', com((p) => (p.numero = 777001)), '100')
-  await esperar('numero 777001 de novo', com((p) => (p.numero = 777001)), '204')
+  // Numero numa serie sorteada, para o script poder rodar varias vezes no mesmo banco.
+  const serie = 100 + Math.floor(Math.random() * 700)
+  const numero = 1 + Math.floor(Math.random() * 1e8)
+  await esperar('numero manual (primeiro)', com((p) => { p.serie = serie; p.numero = numero }), '100')
+  await esperar('mesmo numero de novo', com((p) => { p.serie = serie; p.numero = numero }), '204')
+  await esperar('mesmo numero com zeros a esquerda', com((p) => { p.serie = String(serie); p.numero = `00${numero}` }), '204')
 
   // _simular com o texto oficial
   const sim = await esperar('_simular 306 (texto oficial IBS/CBS)', com((p) => (p._simular = '306')), '306')
@@ -156,4 +236,7 @@ async function main() {
   process.exit(falhas ? 1 : 0)
 }
 
-main()
+main().catch((e) => {
+  console.error(e)
+  process.exit(1)
+})

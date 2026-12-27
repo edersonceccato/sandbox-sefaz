@@ -1,23 +1,25 @@
 // ─────────────────────────────────────────────
 // Gerador de XML da NF-e (modelo 55) no layout OFICIAL (nfeProc).
 // Estrutura padrao SEFAZ: nfeProc > NFe > infNFe (ide, emit, dest, det[],
-// total, transp, pag, infAdic) + infNFeSupl(qrCode) + protNFe.
-// tpAmb = 2 (treinamento). SEM assinatura real.
-// (Sem arquivo de referencia do usuario - montado pelo padrao oficial.)
+// total, transp, pag, infAdic) + protNFe. Conferido com o XSD oficial
+// (PL_010i): a unica diferenca e a falta da assinatura, que e proposital.
+// Sem infNFeSupl: QR Code no modelo 55 e a rejeicao 393 do MOC.
+// tpAmb = 2 (treinamento).
 // ─────────────────────────────────────────────
 
 import { CABECALHO_XML, AVISO_XML, t, bloco, n2, n4 } from './base-xml'
-import { EnderecoXml, ParticipanteXml } from './cte.xml'
+import { ParticipanteXml } from './cte.xml'
 
+// Item ja completo (o service preenche o que o payload nao trouxe).
 export interface ItemNfe {
-  codigo?: string
+  codigo: string
   descricao: string
-  ncm?: string
-  cfop?: string
-  unidade?: string
-  quantidade?: number
-  valorUnitario?: number
-  valorTotal?: number
+  ncm: string
+  cfop: string
+  unidade: string
+  quantidade: number
+  valorUnitario: number
+  valorTotal: number
 }
 
 export interface DadosNfeXml {
@@ -29,10 +31,12 @@ export interface DadosNfeXml {
   serie?: string | number
   numero?: string | number
   finNFe: string
+  tpNF: string
+  idDest: string
   dhEmi: string
-  emit: ParticipanteXml & { crt?: string }
+  emit: ParticipanteXml & { crt: string }
   dest: ParticipanteXml
-  itens?: ItemNfe[]
+  itens: ItemNfe[]
   valorTotal: number
   chaveReferenciada?: string
   infAdic?: string
@@ -42,44 +46,62 @@ export interface DadosNfeXml {
   xMotivo: string
 }
 
-function montarEndereco(tag: string, e?: EnderecoXml): string {
+const digitos = (v?: string) => (v ?? '').replace(/\D/g, '')
+// O schema nao aceita espaco nas pontas nem quebra de linha.
+const texto = (v?: string) => (v ?? '').replace(/\s+/g, ' ').trim()
+
+// Valor unitario: de 2 a 10 casas decimais (vUnCom/vUnTrib).
+export function valorUnitario(v: number): string {
+  return v.toFixed(10).replace(/0{1,8}$/, '')
+}
+
+function montarEndereco(tag: string, p: ParticipanteXml): string {
+  const e = p.endereco
   if (!e) return ''
   return bloco(
     tag,
-    t('xLgr', e.logradouro) +
-      t('nro', e.numero) +
-      t('xCpl', e.complemento) +
-      t('xBairro', e.bairro) +
-      t('cMun', e.codMunicipio) +
-      t('xMun', e.municipio) +
-      t('UF', e.uf) +
-      t('CEP', e.cep) +
-      t('cPais', e.cpais ?? '1058') +
-      t('xPais', e.pais ?? 'BRASIL') +
-      t('fone', e.fone),
+    t('xLgr', texto(e.logradouro)) +
+      t('nro', texto(e.numero)) +
+      t('xCpl', texto(e.complemento)) +
+      t('xBairro', texto(e.bairro)) +
+      t('cMun', digitos(e.codMunicipio)) +
+      t('xMun', texto(e.municipio)) +
+      t('UF', e.uf?.toUpperCase()) +
+      t('CEP', digitos(e.cep)) +
+      t('cPais', '1058') +
+      t('xPais', 'BRASIL') +
+      t('fone', digitos(p.fone)),
   )
+}
+
+// indIEDest: 1=contribuinte 2=contribuinte isento de IE 9=nao contribuinte.
+function ieDestinatario(ie?: string): string {
+  if ((ie ?? '').trim().toUpperCase() === 'ISENTO') return t('indIEDest', '2')
+  return t('indIEDest', digitos(ie) ? '1' : '9') + t('IE', digitos(ie))
 }
 
 export function montarXmlNfe(d: DadosNfeXml): string {
   const ide =
     t('cUF', d.cUF) +
     t('cNF', d.cNF ?? '00000000') +
-    t('natOp', d.natOp ?? 'VENDA DE MERCADORIA') +
+    t('natOp', texto(d.natOp) || 'VENDA DE MERCADORIA') +
     t('mod', '55') +
     t('serie', d.serie ?? '1') +
     t('nNF', d.numero) +
     t('dhEmi', d.dhEmi) +
-    t('tpNF', '1') +
-    t('idDest', '1') +
+    t('tpNF', d.tpNF) +
+    t('idDest', d.idDest) +
+    t('cMunFG', digitos(d.emit.endereco?.codMunicipio)) +
     t('tpImp', '1') +
     t('tpEmis', '1') +
     t('cDV', d.cDV ?? '0') +
     t('tpAmb', '2') +
     t('finNFe', d.finNFe) +
     t('indFinal', '1') +
-    t('indPres', '1') +
+    // Complementar e ajuste nao tem operacao presencial (0 = nao se aplica).
+    t('indPres', d.finNFe === '2' || d.finNFe === '3' ? '0' : '1') +
     t('procEmi', '0') +
-    t('verProc', 'SANDBOX-TREINAMENTO-1.0') +
+    t('verProc', 'SANDBOX-1.0') +
     // NF referenciada (obrigatoria na complementar finNFe=2)
     (d.chaveReferenciada ? bloco('NFref', t('refNFe', d.chaveReferenciada)) : '')
 
@@ -87,45 +109,38 @@ export function montarXmlNfe(d: DadosNfeXml): string {
     'emit',
     t('CNPJ', d.emit.cnpj) +
       t('CPF', d.emit.cpf) +
-      t('xNome', d.emit.nome) +
-      t('xFant', d.emit.fantasia) +
-      montarEndereco('enderEmit', d.emit.endereco) +
-      t('IE', d.emit.ie) +
-      t('CRT', d.emit.crt ?? '3'),
+      t('xNome', texto(d.emit.nome)) +
+      t('xFant', texto(d.emit.fantasia)) +
+      montarEndereco('enderEmit', d.emit) +
+      t('IE', digitos(d.emit.ie)) +
+      t('CRT', d.emit.crt),
   )
 
   const dest = bloco(
     'dest',
     (d.dest.cnpj ? t('CNPJ', d.dest.cnpj) : t('CPF', d.dest.cpf)) +
-      t('xNome', d.dest.nome) +
-      montarEndereco('enderDest', d.dest.endereco) +
-      t('indIEDest', d.dest.ie ? '1' : '9') +
-      t('IE', d.dest.ie),
+      t('xNome', texto(d.dest.nome)) +
+      montarEndereco('enderDest', d.dest) +
+      ieDestinatario(d.dest.ie),
   )
 
-  // Itens (det). Se nao vierem, cria 1 item com o valor total.
-  const itens: ItemNfe[] =
-    d.itens && d.itens.length > 0
-      ? d.itens
-      : [{ descricao: 'ITEM DE TREINAMENTO', quantidade: 1, valorUnitario: d.valorTotal, valorTotal: d.valorTotal }]
-
-  const dets = itens
+  const dets = d.itens
     .map((item, i) => {
-      const vProd = item.valorTotal ?? (item.valorUnitario ?? 0) * (item.quantidade ?? 1)
+      const vUnit = valorUnitario(item.valorUnitario)
       const prod =
-        t('cProd', item.codigo ?? String(i + 1)) +
+        t('cProd', texto(item.codigo)) +
         t('cEAN', 'SEM GTIN') +
-        t('xProd', item.descricao) +
-        t('NCM', item.ncm ?? '00000000') +
-        t('CFOP', item.cfop ?? '5102') +
-        t('uCom', item.unidade ?? 'UN') +
-        t('qCom', n4(item.quantidade ?? 1)) +
-        t('vUnCom', n2(item.valorUnitario ?? vProd)) +
-        t('vProd', n2(vProd)) +
+        t('xProd', texto(item.descricao)) +
+        t('NCM', item.ncm) +
+        t('CFOP', item.cfop) +
+        t('uCom', texto(item.unidade)) +
+        t('qCom', n4(item.quantidade)) +
+        t('vUnCom', vUnit) +
+        t('vProd', n2(item.valorTotal)) +
         t('cEANTrib', 'SEM GTIN') +
-        t('uTrib', item.unidade ?? 'UN') +
-        t('qTrib', n4(item.quantidade ?? 1)) +
-        t('vUnTrib', n2(item.valorUnitario ?? vProd)) +
+        t('uTrib', texto(item.unidade)) +
+        t('qTrib', n4(item.quantidade)) +
+        t('vUnTrib', vUnit) +
         t('indTot', '1')
       const imposto = bloco(
         'imposto',
@@ -137,35 +152,30 @@ export function montarXmlNfe(d: DadosNfeXml): string {
     })
     .join('')
 
+  const zeros = (...tags: string[]) => tags.map((tag) => t(tag, '0.00')).join('')
   const total = bloco(
     'total',
     bloco(
       'ICMSTot',
-      t('vBC', '0.00') +
-        t('vICMS', '0.00') +
-        t('vProd', n2(d.valorTotal)) +
-        t('vNF', n2(d.valorTotal)) +
-        t('vTotTrib', '0.00'),
+      zeros('vBC', 'vICMS', 'vICMSDeson', 'vFCP', 'vBCST', 'vST', 'vFCPST', 'vFCPSTRet') +
+        t('vProd', n2(d.itens.reduce((soma, i) => soma + i.valorTotal, 0))) +
+        zeros('vFrete', 'vSeg', 'vDesc', 'vII', 'vIPI', 'vIPIDevol', 'vPIS', 'vCOFINS', 'vOutro') +
+        t('vNF', n2(d.valorTotal)),
     ),
   )
 
   const transp = bloco('transp', t('modFrete', '9'))
-  const pag = bloco('pag', bloco('detPag', t('tPag', '90') + t('vPag', n2(d.valorTotal))))
-  const infAdic = d.infAdic ? bloco('infAdic', t('infCpl', d.infAdic)) : ''
+  // 90 = sem pagamento, que exige vPag zerado (rejeicao 904).
+  const pag = bloco('pag', bloco('detPag', t('tPag', '90') + t('vPag', '0.00')))
+  const infAdic = bloco('infAdic', t('infCpl', texto(d.infAdic)))
 
   const infNFe = bloco(
     'infNFe',
-    ide + emit + dest + dets + total + transp + pag + infAdic,
+    bloco('ide', ide) + emit + dest + dets + total + transp + pag + infAdic,
     `Id="NFe${d.chave}" versao="4.00"`,
   )
 
-  const qrCode = `https://www.nfe.fazenda.sp.gov.br/qrcode?chNFe=${d.chave}&tpAmb=2`
-  const infNFeSupl = bloco(
-    'infNFeSupl',
-    `<qrCode><![CDATA[${qrCode}]]></qrCode>` + t('urlChave', 'www.nfe.fazenda.sp.gov.br/consulta'),
-  )
-
-  const nfe = bloco('NFe', infNFe + infNFeSupl, 'xmlns="http://www.portalfiscal.inf.br/nfe"')
+  const nfe = bloco('NFe', infNFe, 'xmlns="http://www.portalfiscal.inf.br/nfe"')
 
   const protNFe = bloco(
     'protNFe',
@@ -190,7 +200,7 @@ export function montarXmlNfe(d: DadosNfeXml): string {
 export function montarXmlEventoCancelamentoNfe(d: {
   chave: string
   cOrgao: string
-  cnpj?: string
+  autor: string // CNPJ ou CPF do emitente
   dhEvento: string
   nProtCancelado: string
   justificativa: string
@@ -203,7 +213,7 @@ export function montarXmlEventoCancelamentoNfe(d: {
     'infEvento',
     t('cOrgao', d.cOrgao) +
       t('tpAmb', '2') +
-      t('CNPJ', d.cnpj) +
+      t(d.autor.length === 11 ? 'CPF' : 'CNPJ', d.autor) +
       t('chNFe', d.chave) +
       t('dhEvento', d.dhEvento) +
       t('tpEvento', '110111') +
@@ -211,7 +221,7 @@ export function montarXmlEventoCancelamentoNfe(d: {
       t('verEvento', '1.00') +
       bloco(
         'detEvento',
-        t('descEvento', 'Cancelamento') + t('nProt', d.nProtCancelado) + t('xJust', d.justificativa),
+        t('descEvento', 'Cancelamento') + t('nProt', d.nProtCancelado) + t('xJust', texto(d.justificativa)),
         'versao="1.00"',
       ),
     `Id="${id}"`,

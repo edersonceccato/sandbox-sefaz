@@ -6,6 +6,8 @@
 // Escapa caracteres reservados de XML.
 export function esc(valor: unknown): string {
   return String(valor ?? '')
+    // Caracteres de controle sao proibidos no XML 1.0, mesmo escapados.
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -40,22 +42,14 @@ export function n4(valor: unknown): string {
 }
 
 // Data/hora no formato UTC-03:00 usado nos XML da SEFAZ (dhEmi etc.).
+// Desloca para o horario de Brasilia, qualquer que seja o fuso do servidor.
 export function dataHoraSefaz(data: Date): string {
-  // Mantem o horario local do servidor e anexa o offset -03:00 (Brasil).
-  const p = (n: number) => String(n).padStart(2, '0')
-  const ano = data.getFullYear()
-  const mes = p(data.getMonth() + 1)
-  const dia = p(data.getDate())
-  const hh = p(data.getHours())
-  const mm = p(data.getMinutes())
-  const ss = p(data.getSeconds())
-  return `${ano}-${mes}-${dia}T${hh}:${mm}:${ss}-03:00`
+  return `${new Date(data.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 19)}-03:00`
 }
 
-// Data simples AAAA-MM-DD.
+// Data simples AAAA-MM-DD (horario de Brasilia).
 export function dataIso(data: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${data.getFullYear()}-${p(data.getMonth() + 1)}-${p(data.getDate())}`
+  return dataHoraSefaz(data).slice(0, 10)
 }
 
 // Cabecalho padrao de todo XML de treinamento.

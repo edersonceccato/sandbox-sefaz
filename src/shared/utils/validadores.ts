@@ -9,17 +9,28 @@ export function somenteDigitos(valor: string): string {
   return (valor ?? '').replace(/\D/g, '')
 }
 
-// Valida CNPJ (14 digitos) pelo modulo 11.
+// Normaliza CNPJ ou chave de acesso: tira a mascara e MANTEM as letras do CNPJ
+// alfanumerico (NT Conjunta 2025.001). Para CPF, IE e IBGE use somenteDigitos.
+export function limparDocumento(valor: string): string {
+  return (valor ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '')
+}
+
+// Valor de cada caractere no modulo 11: codigo ASCII - 48 (0-9 = 0-9, A = 17...).
+export function valorCaractere(caractere: string): number {
+  return caractere.charCodeAt(0) - 48
+}
+
+// Valida CNPJ (numerico ou alfanumerico, com 2 DVs numericos) pelo modulo 11.
 export function cnpjValido(cnpj: string): boolean {
-  const numeros = somenteDigitos(cnpj)
-  if (numeros.length !== 14) return false
+  const numeros = limparDocumento(cnpj)
+  if (!/^[0-9A-Z]{12}\d{2}$/.test(numeros)) return false
   // Rejeita sequencias repetidas (00000000000000, 11111111111111, ...)
   if (/^(\d)\1{13}$/.test(numeros)) return false
 
   const calcularDigito = (base: string, pesos: number[]): number => {
     const soma = base
       .split('')
-      .reduce((acc, dig, i) => acc + Number(dig) * pesos[i], 0)
+      .reduce((acc, dig, i) => acc + valorCaractere(dig) * pesos[i], 0)
     const resto = soma % 11
     return resto < 2 ? 0 : 11 - resto
   }
@@ -58,7 +69,7 @@ export function cpfValido(cpf: string): boolean {
 
 // Valida CPF OU CNPJ conforme o tamanho.
 export function cpfOuCnpjValido(documento: string): boolean {
-  const numeros = somenteDigitos(documento)
+  const numeros = limparDocumento(documento)
   if (numeros.length === 11) return cpfValido(numeros)
   if (numeros.length === 14) return cnpjValido(numeros)
   return false

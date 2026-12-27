@@ -1,60 +1,48 @@
 // ─────────────────────────────────────────────
 // Catalogo de codigos da NFS-e - AMBIENTE DE TREINAMENTO
 //
-// ATENCAO / APROXIMACAO: nao existe tabela NACIONAL unica de codigos
-// de erro para NFS-e. Cada prefeitura define a sua. Este catalogo segue
-// o padrao ABRASF (o mais adotado no pais), com os codigos da serie "E"
-// (erro) e "L" (alerta). Como o texto exato varia por municipio, tratamos
-// isto como APROXIMACAO documentada.
-//
-// Os codigos "A000"/"A001" (sucesso de emissao/cancelamento) sao marcadores
-// PROPRIOS DESTE SANDBOX: o padrao ABRASF nao usa codigo numerico de
-// sucesso (retorna o XML da CompNfse). Foram criados so para dar uma
-// resposta uniforme no treinamento.
+// As rejeicoes sao as OFICIAIS do Sistema Nacional NFS-e (codigos "E" + 4
+// digitos, leiaute 1.02), geradas das planilhas publicadas em gov.br/nfse:
+// ver ./nfse-regras.ts (URLs e abas). A API oficial nao devolve um codigo de
+// sucesso (ela devolve a propria NFS-e, com cStat 100 dentro do XML), por isso
+// "A000"/"A001" continuam existindo como marcadores PROPRIOS DESTE SANDBOX.
 // ─────────────────────────────────────────────
 
-import { montarCatalogo } from './tipos'
+import { Catalogo } from './tipos'
+import { REJEICOES_NFSE_DPS, REJEICOES_NFSE_EVENTO } from './nfse-regras'
 
-const MAPA_NFSE: Record<string, string> = {
-  // Marcadores de sucesso proprios do sandbox (nao fazem parte do ABRASF)
-  'A000': 'NFS-e gerada com sucesso',
-  'A001': 'Cancelamento de NFS-e homologado',
-
-  // Erros padrao ABRASF (serie E) - aproximacao
-  'E001': 'CNPJ do prestador invalido',
-  'E002': 'Mes de competencia superior ao de emissao do RPS ou da Nota',
-  'E003': 'Tipo/natureza da operacao nao informado',
-  'E004': 'Inscricao municipal do prestador nao informada',
-  'E010': 'RPS ja convertido em NFS-e (duplicidade)',
-  'E013': 'CPF/CNPJ do tomador invalido',
-  'E018': 'Valor do servico deve ser maior que R$ 0,00',
-  'E031': 'Item da lista de servico (LC 116) nao informado',
-  'E037': 'Aliquota de ISS invalida',
-  'E059': 'Discriminacao do servico nao informada',
-  'E091': 'Prestador de servico nao cadastrado no municipio',
-  'E100': 'Data de emissao do RPS invalida',
-  'E145': 'NFS-e ja cancelada',
-  'E160': 'Prazo para cancelamento da NFS-e expirado',
-  'E161': 'NFS-e nao encontrada na base do municipio',
-  'E162': 'Justificativa de cancelamento nao informada',
-
-  // Alertas padrao ABRASF (serie L)
-  'L001': 'NFS-e gerada com alerta',
+// Os textos oficiais nao comecam com "Rejeicao:", entao o flag de sucesso nao
+// pode ser deduzido da mensagem (como faz o montarCatalogo dos outros documentos).
+function montar(sucessos: Record<string, string>, rejeicoes: Record<string, string>): Catalogo {
+  const catalogo: Catalogo = {}
+  for (const [cstat, mensagem] of Object.entries(sucessos)) catalogo[cstat] = { cstat, mensagem, sucesso: true }
+  for (const [cstat, mensagem] of Object.entries(rejeicoes)) catalogo[cstat] = { cstat, mensagem, sucesso: false }
+  return catalogo
 }
 
-export const CATALOGO_NFSE = montarCatalogo(MAPA_NFSE)
+const SUCESSOS = {
+  A000: 'NFS-e gerada com sucesso',
+  A001: 'Cancelamento de NFS-e homologado',
+}
 
-// Codigos-chave usados nas regras de negocio da NFS-e.
+// Catalogo da emissao (e o listado em GET /catalogos/nfse). Quando o mesmo
+// codigo existe nos dois anexos com textos diferentes, vale o da DPS.
+export const CATALOGO_NFSE = montar(SUCESSOS, { ...REJEICOES_NFSE_EVENTO, ...REJEICOES_NFSE_DPS })
+
+// Catalogo do pedido de registro de evento: vale o texto do Anexo II.
+export const CATALOGO_NFSE_EVENTO = montar(SUCESSOS, {
+  ...REJEICOES_NFSE_DPS,
+  ...REJEICOES_NFSE_EVENTO,
+  // Unico evento que o sandbox registra: o proprio cancelamento.
+  E0840: REJEICOES_NFSE_EVENTO.E0840.replace('<nome_evento_vinculado_a_NFS-e>', 'Cancelamento de NFS-e'),
+})
+
+// Codigos-chave usados no cancelamento e na emissao.
 export const CODIGOS_NFSE = {
   GERADA: 'A000',
   CANCELAMENTO_HOMOLOGADO: 'A001',
-  CNPJ_PRESTADOR_INVALIDO: 'E001',
-  DOC_TOMADOR_INVALIDO: 'E013',
-  VALOR_INVALIDO: 'E018',
-  ITEM_SERVICO_NAO_INFORMADO: 'E031',
-  DISCRIMINACAO_NAO_INFORMADA: 'E059',
-  JA_CANCELADA: 'E145',
-  PRAZO_CANCELAMENTO_EXCEDIDO: 'E160',
-  NAO_ENCONTRADA: 'E161',
-  JUSTIFICATIVA_OBRIGATORIA: 'E162',
+  SCHEMA_INVALIDO: 'E1235',
+  JA_CANCELADA: 'E0840',
+  PRAZO_CANCELAMENTO_EXCEDIDO: 'E0822',
+  NAO_ENCONTRADA: 'E1831',
 } as const

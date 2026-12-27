@@ -25,14 +25,22 @@ export const rotasMdfe: FastifyPluginAsyncZod = async (app) => {
 Emite um MDF-e simulado, **vincula os CT-e/NF-e transportados** e devolve o **XML no layout
 oficial** (\`mdfeProc\`), o **DAMDFE em PDF** (base64) e os links de download em \`arquivos\`.
 
-**Validacoes reais aplicadas**
-- CNPJ do emitente (modulo 11) -> rejeicao **207**
-- Pelo menos **um documento** em \`documentos\` -> rejeicao **396**
+**Validacoes reais aplicadas** (MOC MDF-e 3.00b, NT 2024.001, NT 2025.001 e NT 2026.001)
+- Chaves transportadas: duplicada **668/669**, invalida **601/604**, com mais de 6 meses **518/519**, documento cancelado no sandbox **673/677**, nenhuma informada **616**
+- \`tipoEmitente\` x documentos: **638** (NF-e com prestador), **639** (CT-e com carga propria), **540/541** (CT-e globalizado). Se omitido, vale 2 (carga propria) quando so ha NF-e, senao 1 (prestador)
+- MDF-e em aberto: **611** (mesma placa, tipo de emitente e UF de descarregamento), **662** (sentido oposto), **462** (mais de 5 dias), **686** (mais de 30 dias). **Encerre** o MDF-e informado na mensagem para liberar
+- Emitente: **207/210**, serie **232/233**, IE **229/209**, municipio **407/408** · numero repetido **204**
+- Municipios **405/456/406/612** e percurso, em ordem e com divisa entre as UFs, **663**
+- Veiculo: placa **646**, condutor **577/645**, cavalo sem reboque **523**, proprietario **718/719/740 a 745**
+- Prestador: seguro **698/699**, tomador **578**, RNTRC **688**, **CIOT obrigatorio 684**
+- Carga lotacao (um unico documento) do prestador: \`lotacao\` **726**, \`ncm\` **301** e \`pagamento\` **302** (e **724 a 746** para os valores e parcelas)
+- Faltou veiculo, placa, condutor ou outro campo do modal rodoviario: **580**. So o modal rodoviario e simulado
 
 **Vinculo com CIOT / Vale-Pedagio**
 Informe \`ciotRef\` (numero do CIOT) e/ou \`valePedagioRef\` (codigo do VPO) **ja emitidos
 neste sandbox**: o servico busca no banco e preenche os grupos \`infANTT\` (\`infCIOT\` / \`valePed\`)
-do XML e do DAMDFE. Os campos \`ciot\` e \`valePedagio\` sao o preenchimento manual (avancado).
+do XML e do DAMDFE. Referencia inexistente ou cancelada devolve **400**. Os campos \`ciot\` e
+\`valePedagio\` sao o preenchimento manual (avancado).
 
 **Efeito colateral importante**
 Enquanto este MDF-e estiver **AUTORIZADO**, os CT-e vinculados **nao podem ser cancelados** (rejeicao 528).
@@ -67,7 +75,8 @@ Passo **obrigatorio** no fluxo de transporte: so depois do encerramento os CT-e
 vinculados podem ser cancelados.
 
 **Regras**
-- MDF-e ja encerrado -> rejeicao **539** · ja cancelado -> rejeicao **218** · inexistente -> rejeicao **217**
+- MDF-e ja encerrado (evento repetido) -> rejeicao **631** · ja cancelado -> rejeicao **218** · inexistente -> rejeicao **217** · chave invalida -> rejeicao **236**
+- Municipio inexistente **714**, de outra UF **614** ou, no exterior, diferente de 9999999 **689**. Sem o local, vale o primeiro municipio de descarga
 - Nao exige justificativa. \`ufEncerramento\` e \`municipioEncerramento\` (codigo IBGE) entram no evento.
         `.trim(),
         body: schemaEncerrarMdfe,
@@ -96,9 +105,9 @@ Registra o evento de cancelamento e guarda o XML \`procEventoMDFe\`
 
 **Regras**
 - Prazo de **24 horas** a partir da emissao -> fora do prazo, rejeicao **220**
-- MDF-e **ja encerrado nao pode ser cancelado** -> rejeicao **421**
-- Justificativa obrigatoria, de **15 a 255 caracteres** -> rejeicao **595**
-- MDF-e ja cancelado -> rejeicao **218** · inexistente -> rejeicao **217**
+- MDF-e **ja encerrado nao pode ser cancelado** -> rejeicao **609**
+- Justificativa obrigatoria, de **15 a 255 caracteres** -> rejeicao **630**
+- MDF-e ja cancelado (evento repetido) -> rejeicao **631** · inexistente -> rejeicao **217** · chave invalida -> rejeicao **236**
         `.trim(),
         body: schemaCancelarMdfe,
         exemplo: EXEMPLO_CANCELAR_MDFE,

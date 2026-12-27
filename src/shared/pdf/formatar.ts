@@ -2,14 +2,16 @@
 // Helpers de formatacao para exibicao nos PDFs (mascaras BR).
 // ─────────────────────────────────────────────
 
+import { limparDocumento } from '../utils/validadores'
+
 function digitos(v?: string): string {
   return (v ?? '').replace(/\D/g, '')
 }
 
 // Formata CNPJ (00.000.000/0000-00) ou CPF (000.000.000-00).
 export function fmtDoc(v?: string): string {
-  const d = digitos(v)
-  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')
+  const d = limparDocumento(v ?? '')
+  if (d.length === 14) return d.replace(/(.{2})(.{3})(.{3})(.{4})(.{2})/, '$1.$2.$3/$4-$5')
   if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
   return v ?? '-'
 }
@@ -23,7 +25,7 @@ export function fmtCep(v?: string): string {
 
 // Formata a chave de 44 digitos em blocos de 4 (para exibir sob o codigo de barras).
 export function fmtChave(v?: string): string {
-  return (v ?? '').replace(/(\d{4})(?=\d)/g, '$1 ').trim()
+  return (v ?? '').replace(/(\w{4})(?=\w)/g, '$1 ').trim()
 }
 
 // Valor em Real: 1234.5 -> "1.234,50".

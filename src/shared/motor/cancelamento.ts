@@ -6,11 +6,12 @@
 // viagem) entram via callbacks (verificarPrazo / verificacaoExtra).
 // ─────────────────────────────────────────────
 
+import { umPorVez } from './fila'
 import { Catalogo, Codigo } from '../../catalogos/tipos'
 import { documentosRepo } from '../repositorio/documentos.repository'
 import { prazoExpirado } from '../utils/datas'
 import { gerarProtocolo } from '../utils/chave-acesso'
-import { RespostaCancelamento, rejeicaoCancelamento, resolverSimulacao, montarLinksArquivos, AVISO_TREINAMENTO } from './motor'
+import { RespostaCancelamento, rejeicaoCancelamento, resolverSimulacao, conferirSucessoSimulado, montarLinksArquivos, AVISO_TREINAMENTO } from './motor'
 
 // Justificativa padrao SEFAZ: entre 15 e 255 caracteres.
 export function justificativaValida(justificativa?: string, min = 15, max = 255): boolean {
@@ -51,10 +52,15 @@ interface OpcoesCancelamento {
 }
 
 export async function processarCancelamento(opcoes: OpcoesCancelamento): Promise<RespostaCancelamento> {
+  return umPorVez(`cancelar|${opcoes.chaveAcesso}`, () => executarCancelamento(opcoes))
+}
+
+async function executarCancelamento(opcoes: OpcoesCancelamento): Promise<RespostaCancelamento> {
   const { catalogo } = opcoes
 
   // _simular forcando rejeicao: devolve na hora.
   const simulado = resolverSimulacao(catalogo, opcoes.simular)
+  conferirSucessoSimulado(simulado, opcoes.codigoSucesso)
   if (simulado && !simulado.sucesso) return rejeicaoCancelamento(simulado)
 
   // Localiza o documento pela chave/identificador.

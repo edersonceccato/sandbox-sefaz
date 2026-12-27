@@ -8,7 +8,7 @@ import cors from '@fastify/cors'
 import rateLimit from '@fastify/rate-limit'
 import { z, ZodError } from 'zod'
 import { validatorCompiler, hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod'
-import { ErroHttp } from './shared/erros/erros-http'
+import { BadRequest, ErroHttp } from './shared/erros/erros-http'
 import { registrarDocumentacao } from './docs/openapi'
 
 import { rotasNfe } from './modules/nfe/nfe.routes'
@@ -41,6 +41,13 @@ export async function montarApp(): Promise<FastifyInstance> {
   // Registrada antes das rotas para conseguir enxergar todas elas.
   await registrarDocumentacao(app)
 
+  // Caractere nulo (U+0000) e recusado pelo PostgreSQL: responde 400 em vez de 500.
+  app.addHook('preValidation', async (request) => {
+    const nulo = (v: unknown): boolean =>
+      typeof v === 'string' ? v.includes('\0') : v !== null && typeof v === 'object' && Object.values(v).some(nulo)
+    if (nulo(request.params) || nulo(request.body)) throw new BadRequest('Caractere nulo (U+0000) nao e permitido')
+  })
+
   // ── Tratamento centralizado de erros ──
   app.setErrorHandler((erro, _request, reply) => {
     // Falha de validacao dos schemas Zod das rotas -> 400 com a lista de campos.
@@ -70,6 +77,12 @@ export async function montarApp(): Promise<FastifyInstance> {
     // Rate limit do plugin.
     if ((erro as { statusCode?: number }).statusCode === 429) {
       return reply.status(429).send({ message: 'Muitas requisicoes, aguarde um momento' })
+    }
+    // Erros 4xx do proprio Fastify (JSON malformado, Content-Type nao suportado,
+    // corpo acima do limite) sao culpa da requisicao, nao do sandbox.
+    const { statusCode } = erro as { statusCode?: number }
+    if (statusCode && statusCode >= 400 && statusCode < 500) {
+      return reply.status(statusCode).send({ message: (erro as Error).message })
     }
     // Qualquer outro erro -> 500 sem vazar detalhes internos.
     app.log.error(erro)

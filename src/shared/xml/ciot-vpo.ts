@@ -13,6 +13,7 @@ export interface DadosRetornoCiot {
   dataDeclaracao: string
   numeroDocumento?: string
   tipoCarga?: number
+  tipoOperacao: number
   distancia?: number
   aviso?: string
 }
@@ -40,7 +41,7 @@ export function montarRetornoCiot(d: DadosRetornoCiot): string {
         },
         DadosAntt: {
           TipoCarga: d.tipoCarga ?? 5,
-          TipoOperacao: 1,
+          TipoOperacao: d.tipoOperacao,
           DistanciaPercorrida: d.distancia ?? 0,
         },
       },
@@ -59,7 +60,7 @@ export interface DadosRetornoVpo {
   protocoloValePedagio: string
   protocoloRequisicao: number
   protocoloProcessamento: number
-  cnpjFornecedor?: string
+  cnpjFornecedor: string
   numeroDocumento?: string
 }
 
@@ -81,7 +82,7 @@ export function montarRetornoVpo(d: DadosRetornoVpo): string {
         ProtocoloProcessamento: d.protocoloProcessamento,
         ProtocoloValePedagio: d.protocoloValePedagio,
         ProtocoloEnvioValePedagio: d.protocoloValePedagio,
-        CnpjFornecedor: d.cnpjFornecedor ?? '99999999000191',
+        CnpjFornecedor: d.cnpjFornecedor,
       },
       Avisos: null,
     },

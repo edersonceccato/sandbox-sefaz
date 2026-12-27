@@ -211,3 +211,10 @@ módulo 11 (válidos aceitos, inválidos rejeitados); PDF real (assinatura `%PDF
 - Catálogos CT-e/MDF-e trazem o subconjunto de códigos mais usados; NF-e completa.
 - NFS-e, CIOT e Vale-Pedágio têm códigos aproximados (documentado no README) — as
   regras são reais, os códigos numéricos próprios (não há tabela oficial única).
+
+## 2026-12-27 — Auditoria de todos os documentos
+
+Banco vazio, todos os testes rodados duas vezes seguidas, com saída 0:
+NF-e 126 verificações · NFS-e 105 · CIOT/VPO 84 · CT-e e MDF-e todos os cenários.
+Coleção Postman executada inteira. Código de barras e QR Code lidos por leitor.
+O detalhe das mudanças está no CLAUDE.md, seção "Auditoria de todos os documentos".

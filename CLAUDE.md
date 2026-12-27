@@ -33,7 +33,7 @@ para serem cópias fiéis dos oficiais (não mais versões simplificadas):
   com QR Code, `protXXX` e eventos de cancelamento (`procEvento...`, tpEvento 110111).
 - **CIOT/VPO**: devolvem **JSON de integração** no formato real da integradora ANTT.
 - **PDF (pdfmake)**: `dacte.pdf.ts`, `damdfe.pdf.ts`, `danfse.pdf.ts`, `danfe.pdf.ts`,
-  `comprovantes-antt.pdf.ts` — código de barras, QR Code real e marca d'água.
+  `comprovantes-antt.pdf.ts` — código de barras, QR Code real (exceto DANFE) e marca d'água.
 - **Arquivos**: módulo `arquivos` expõe `GET /documentos/:chave/{xml,pdf,evento,visualizar}`.
   `visualizar` é uma página HTML de preview (PDF embutido + XML + downloads).
 - Banco ganhou `pdfBase64`, `xmlEvento`, `protocoloCancelamento`.
@@ -82,6 +82,24 @@ emitente, e alguns códigos do catálogo tinham **significado errado**.
 - `cfop` virou obrigatório (400 se faltar/formato errado); remetente/destinatário viraram
   opcionais no schema (a falta é a rejeição 469/470, como no MOC).
 - Teste de ponta a ponta: `BASE_URL=... npx tsx scripts/testar-erros-cte.ts` (75 cenários).
+
+## Auditoria de todos os documentos (atualização 2026-12-27)
+
+- **Regras e catálogos oficiais** também em NF-e (`nfe-moc7.ts`), MDF-e (`mdfe-moc300.ts`,
+  regras em `mdfe.regras.ts`) e NFS-e (`nfse-regras.ts`). Fontes no cabeçalho de cada catálogo.
+- **Cancelamento/encerramento**: os códigos mudaram para os oficiais (ex.: NF-e fora do prazo
+  **501**, repetido **573**; MDF-e encerrado **609**, evento repetido **631**; NFS-e **E0822/E0840**).
+- **MDF-e**: CIOT obrigatório para prestador (**684**); carga lotação exige `lotacao`, `ncm` e
+  `pagamento`; mesma placa/UF em aberto dá **611**. Só o modal rodoviário existe (senão **580**).
+- **CIOT**: `CIOT-2xx/3xx` = código oficial da ANTT. **VPO**: só TAG ou leitura de placa.
+- **CNPJ alfanumérico**: use `limparDocumento()` para CNPJ/CPF/chave (mantém letras) e
+  `somenteDigitos()` só para IE, IBGE, CEP, NCM, CFOP e telefone.
+- **Concorrência**: `umPorVez()` (`shared/motor/fila.ts`) serializa emissão por emitente e
+  cancelamento por chave. Vale para um processo só (PM2 com `instances: 1`).
+- **`_simular`** só aceita código de sucesso da própria operação; código de outra dá 400.
+- **Código de barras** é CODE-128C real, lido por leitor. O DANFE não tem QR Code (rejeição 393).
+- **Exemplos**: nunca usar dados reais (nome, placa, CNPJ, chave) em exemplos, Postman ou README.
+- **Testes** (com a API no ar): `BASE_URL=... npx tsx scripts/testar-<nfe|nfse|erros-cte|mdfe|ciot-vpo>.ts`.
 
 ## Modelo de dados
 
@@ -136,8 +154,12 @@ cada catálogo). Para testar rápido: `npm run dev` e importar a coleção em
 
 ## Pendências / possíveis próximos passos
 
-- Fazer o mesmo trabalho do CT-e (tabela oficial + regras reais) no **MDF-e**
-  (o catálogo dele ainda é um subconjunto e só valida o básico).
-- Autenticação (hoje o sandbox é aberto — adequado a treinamento). Se entrar,
-  declarar o `securityScheme` no `registrarDocumentacao` para aparecer no Swagger.
-- Carta de Correção Eletrônica (CC-e) e outros eventos, se necessário.
+- **IBS/CBS** na NF-e e na NFS-e (o CT-e já calcula) e **regime normal** (CRT 3) na NF-e.
+- Eventos: CC-e, entrega e desacordo do CT-e; condutor, DF-e e pagamento do MDF-e;
+  substituição da NFS-e; manifestação do destinatário; encerramento/retificação do CIOT.
+- Status do serviço, consulta situação e MDF-e não encerrados no formato da SEFAZ.
+- PDF com a marca "CANCELADA" depois do cancelamento.
+- Documentos: CT-e Simplificado, CT-e OS, NFC-e.
+- Autenticação e isolamento por usuário, se for hospedado para várias pessoas
+  (`GET /documentos` lista tudo). Declarar o `securityScheme` no `registrarDocumentacao`.
+- Atualizar `zod` para a versão 4 (alerta do `npm audit`; é mudança incompatível).

@@ -2,17 +2,26 @@
 // Catalogo de codigos do CIOT - AMBIENTE DE TREINAMENTO
 // (Codigo Identificador da Operacao de Transporte - regulado pela ANTT)
 //
-// FONTE / APROXIMACAO: a ANTT nao publica uma tabela numerica de codigos
-// de status como a SEFAZ (cStat). As integradoras habilitadas retornam
-// mensagens proprias. Os codigos "CIOT-xxx" abaixo sao marcadores DESTE
-// SANDBOX, mas as REGRAS que eles representam sao reais (Resolucao ANTT
-// nº 6.078 / Portaria SUROC nº 16/2026):
-//   - CIOT obrigatorio para toda operacao de transporte remunerado de carga.
-//   - Frete abaixo do PISO MINIMO bloqueia a geracao do CIOT.
-//   - Cancelamento permitido ate 24h ANTES do inicio do transporte.
-//   - Encerramento em ate 5 dias apos o fim do servico (senao encerra auto).
-//   - Campos obrigatorios: contratante, contratado, veiculo(s), carga,
-//     origem, destino, valor do frete e forma de pagamento.
+// CODIGOS: a ANTT publica uma tabela oficial de codigos de retorno no DCS
+// (Documento de Contrato de Servico do web service PEF, v1.2 de 18/05/2026):
+//   https://www.gov.br/antt/pt-br/assuntos/cargas/ciot-para-todos-1/dcs_pef_v1-2.pdf
+// O sandbox usa duas faixas:
+//   - CIOT-000 a CIOT-110: codigos PROPRIOS deste sandbox. Equivalentes na
+//     ANTT: 000=110, 100/101=205, 102=291, 103/104/105=229, 106=220,
+//     107=221, 108=222, 109=251.
+//   - CIOT-2xx/3xx: prefixo do sandbox + codigo OFICIAL da ANTT, com o texto
+//     do DCS (ex.: CIOT-208 = codigo 208, regra B6).
+//
+// REGRAS:
+//   - CIOT obrigatorio em todo transporte remunerado (Res. ANTT 6.078/2026;
+//     Res. ANTT 6.090/2026 e Lei 15.485/2026, desde 18/09/2026).
+//   - Frete de carga lotacao abaixo do PISO MINIMO bloqueia a geracao
+//     (Portaria SUROC 6/2026, art. 15, redacao da Portaria SUROC 16/2026).
+//   - Cancelamento ate 24h ANTES do inicio (Portaria SUROC 6/2026, art. 18 II
+//     e art. 20 III). ATENCAO: a regra B35 do DCS fala em ate 24h APOS o
+//     inicio; aqui vale a Portaria, que e a norma.
+//   - Encerramento em ate 5 dias do termino previsto (arts. 18 I e 20 II).
+//   https://anttlegis.antt.gov.br/action/ActionDatalegis.php?acao=abrirTextoAto&tipo=POR&numeroAto=00000006&seqAto=000&valorAno=2026&orgao=SUROC/ANTT/MT&cod_modulo=623&cod_menu=9230
 // ─────────────────────────────────────────────
 
 import { montarCatalogo } from './tipos'
@@ -32,9 +41,21 @@ const MAPA_CIOT: Record<string, string> = {
   'CIOT-108': 'Rejeicao: CIOT ja cancelado',
   'CIOT-109': 'Rejeicao: CIOT ja encerrado',
   'CIOT-110': 'Rejeicao: Informacoes da carga (origem, destino, peso) incompletas',
+  // Codigos oficiais da ANTT (DCS PEF v1.2) - ver cabecalho.
+  'CIOT-204': 'Rejeicao: Nao e permitido o tipo de pagamento informado para transportador TAC ou equiparado', // B100
+  'CIOT-205': 'Rejeicao: O campo Placa e invalido', // B4
+  'CIOT-208': 'Rejeicao: A data de inicio da viagem nao pode ser inferior a data atual', // B6
+  'CIOT-226': 'Rejeicao: Peso da carga deve ser maior que 0 e menor 9999999.99', // B18
+  'CIOT-229': 'Rejeicao: O campo MotivoCancelamento e obrigatorio', // B1
+  'CIOT-271': 'Rejeicao: A data de inicio da viagem excede o limite maximo de 30 dias em relacao a data atual', // B22
+  'CIOT-319': 'Rejeicao: O valor do frete deve ser informado', // B120
 }
 
 export const CATALOGO_CIOT = montarCatalogo(MAPA_CIOT)
+
+// Formas que a ANTT classifica como TipoPagamento 5 (Outros), vedadas quando
+// o contratado e TAC (DCS, campo 16.1 e regra B100).
+export const FORMAS_PAGAMENTO_OUTROS = ['ESPECIE', 'DINHEIRO', 'CHEQUE', 'CARTA FRETE', 'OUTROS']
 
 // Codigos-chave usados nas regras de negocio do CIOT.
 export const CODIGOS_CIOT = {
@@ -51,4 +72,11 @@ export const CODIGOS_CIOT = {
   PRAZO_CANCELAMENTO_EXCEDIDO: 'CIOT-107',
   JA_CANCELADO: 'CIOT-108',
   JA_ENCERRADO: 'CIOT-109',
+  PAGAMENTO_NAO_PERMITIDO_TAC: 'CIOT-204',
+  PLACA_INVALIDA: 'CIOT-205',
+  INICIO_ANTERIOR_HOJE: 'CIOT-208',
+  PESO_INVALIDO: 'CIOT-226',
+  MOTIVO_OBRIGATORIO: 'CIOT-229',
+  INICIO_ALEM_30_DIAS: 'CIOT-271',
+  FRETE_NAO_INFORMADO: 'CIOT-319',
 } as const

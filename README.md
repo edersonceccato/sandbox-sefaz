@@ -11,7 +11,7 @@ clones dos documentos oficiais**:
   Nacional (`NFSe` + `DPS`), com `protCTe`/`protNFe`, QR Code e eventos de
   cancelamento (`procEventoCTe` etc.). CIOT e Vale-Pedágio devolvem o **JSON de
   integração** no formato das integradoras da ANTT.
-- **PDF com a mesma cara** dos documentos reais: **DACTE, DAMDFE, DANFSe v1.0 e
+- **PDF com a mesma cara** dos documentos reais: **DACTE, DAMDFE, DANFSe v2.1 e
   DANFE**, mais comprovantes de CIOT e Vale-Pedágio — com código de barras, QR
   Code e a marca d'água diagonal de treinamento.
 
@@ -59,7 +59,7 @@ O que o pessoal encontra lá:
 | **NF-e** (mod. 55) | ✅ | ✅ (24h) | Finalidade Complementar (`finNFe=2`) exige NF-e referenciada |
 | **CT-e** (mod. 57) | ✅ | ✅ (7 dias) | ~90 regras reais do MOC 4.00 (CFOP, IE, RNTRC, municípios, tomador...); **bloqueio por MDF-e ativo (528)** |
 | **MDF-e** (mod. 58) | ✅ | ✅ (24h) | **Encerramento (132)** + vínculo com CT-e/NF-e transportados |
-| **NFS-e** (Nacional) | ✅ | ✅ (30d, configurável) | Padrão Nacional (SEFIN/SPED): `NFSe` + `DPS`, DANFSe v1.0 |
+| **NFS-e** (Nacional) | ✅ | ✅ (30d, configurável) | Padrão Nacional (SEFIN/SPED): `NFSe` + `DPS`, DANFSe v2.1 |
 | **CIOT** (ANTT) | ✅ | ✅ (até 24h antes do início) | **Frete abaixo do piso mínimo bloqueia a geração** |
 | **Vale-Pedágio** (ANTT) | ✅ | ✅ | Não permite pagamento em espécie; até o embarque |
 
@@ -183,7 +183,7 @@ aquele código, sem precisar montar um payload inválido de verdade.
 ```bash
 # Forçar "Uso Denegado" (301) numa NF-e válida
 curl -X POST http://localhost:3333/nfe/emitir -H 'Content-Type: application/json' -d '{
-  "emitente": { "cnpj": "11222333000181", "nome": "Empresa" },
+  "emitente": { "documento": "11222333000181", "nome": "Empresa" },
   "destinatario": { "documento": "52998224725", "nome": "Cliente" },
   "numero": 1, "valorTotal": 100, "_simular": "301"
 }'
@@ -296,13 +296,21 @@ Os participantes seguem o formato rico `{ "documento": "<CPF/CNPJ>", "nome": "..
 ### NF-e — emissão
 ```json
 {
-  "emitente": { "documento": "11222333000181", "nome": "Empresa Treino LTDA", "endereco": { "uf": "SP" } },
-  "destinatario": { "documento": "52998224725", "nome": "Cliente Exemplo" },
-  "naturezaOperacao": "VENDA DE MERCADORIA", "serie": 1, "numero": 1001, "finNFe": "1",
+  "emitente": {
+    "documento": "11222333000181", "ie": "123456785004", "nome": "Empresa Treino LTDA",
+    "endereco": { "logradouro": "Rua A", "numero": "10", "bairro": "Centro", "codMunicipio": "3548500", "municipio": "Santos", "uf": "SP", "cep": "11013151" }
+  },
+  "destinatario": {
+    "documento": "52998224725", "nome": "Cliente Exemplo",
+    "endereco": { "logradouro": "Rua B", "numero": "20", "bairro": "Centro", "codMunicipio": "3550308", "municipio": "Sao Paulo", "uf": "SP", "cep": "01000000" }
+  },
+  "naturezaOperacao": "VENDA DE MERCADORIA", "serie": 1, "finNFe": "1",
   "itens": [ { "descricao": "PRODUTO A", "ncm": "84714900", "cfop": "5102", "unidade": "UN", "quantidade": 2, "valorUnitario": 750.25, "valorTotal": 1500.50 } ],
   "valorTotal": 1500.50
 }
 ```
+O emitente é sempre tratado como **Simples Nacional** (CRT 1); regime normal, IPI, ST e IBS/CBS ainda não são simulados.
+
 NF-e Complementar: `"finNFe": "2"` + `"chaveReferenciada": "<44 dígitos>"`.
 
 ### CT-e — emissão
@@ -359,16 +367,32 @@ Na coleção Postman, a pasta **"CT-e - Rejeicoes SEFAZ (MOC 4.00)"** tem uma re
 ### MDF-e — emissão
 ```json
 {
-  "emitente": { "documento": "11222333000181", "nome": "Transportadora", "endereco": { "uf": "SP" } },
-  "serie": 1, "numero": 3001, "modal": "1", "ufInicio": "SP", "ufFim": "MT",
+  "emitente": {
+    "documento": "11222333000181", "ie": "123456785004", "nome": "Transportadora",
+    "endereco": { "logradouro": "Rua Exemplo", "numero": "41", "bairro": "Centro", "codMunicipio": "3548500", "municipio": "Santos", "uf": "SP", "cep": "11013151" }
+  },
+  "serie": 1, "modal": "1", "ufInicio": "SP", "ufFim": "MT", "percurso": ["MS", "GO"],
+  "municipioCarregamento": { "codMunicipio": "3518800", "municipio": "GUARULHOS" },
   "documentos": [ { "tipo": "CTE", "chave": "<44 dígitos do CT-e>", "codMunDescarga": "5108402", "municipioDescarga": "VARZEA GRANDE" } ],
-  "veiculo": { "placa": "ABC1D23", "renavam": "12345678900", "condutor": { "nome": "Motorista", "cpf": "52998224725" } },
+  "veiculo": { "placa": "ABC1D23", "renavam": "12345678900", "uf": "SP", "condutor": { "nome": "Motorista", "cpf": "52998224725" } },
+  "rntrc": "00000000",
   "ciotRef": "<número do CIOT já emitido>",
   "valePedagioRef": "<código do Vale-Pedágio já emitido>",
-  "seguros": [ { "seguradora": "EXEMPLO", "apolice": "0000000001", "averbacao": "0000000001" } ],
-  "pesoKg": 15855, "valorCarga": 219241.86, "inicioViagem": "2026-07-14T17:27:33Z"
+  "contratante": { "nome": "Embarcador", "documento": "11222333000181" },
+  "lotacao": { "cepCarregamento": "07042250", "cepDescarregamento": "78120850" },
+  "pagamento": {
+    "nome": "Transportadora", "documento": "11222333000181",
+    "componentes": [ { "tipo": "04", "valor": 11400 } ], "valorContrato": 11400, "indicador": "0",
+    "banco": { "codBanco": "001", "codAgencia": "0001" }
+  },
+  "seguros": [ { "seguradora": "SEGURADORA EXEMPLO S.A.", "cnpj": "11222333000181", "apolice": "0000000001", "averbacao": "0000000000000000000000001" } ],
+  "produtoPredominante": "OUTROS", "ncm": "39032000", "pesoKg": 15855, "valorCarga": 219241.86
 }
 ```
+- **CIOT** é obrigatório para quem presta serviço de transporte (rejeição **684**, desde 23/11/2026).
+- Com **um único documento** (carga lotação), `lotacao`, `ncm` e `pagamento` também são obrigatórios (**726**, **301**, **302**).
+- A mesma **placa** só emite de novo para a mesma UF de descarga depois de **encerrar** o MDF-e anterior (**611**).
+
 Encerramento: `POST /mdfe/encerrar` com `{ "chaveAcesso": "<44 dígitos>" }`.
 
 **Fluxo por pedido — uma única emissão de MDF-e:** o cara emite o **CIOT**
@@ -383,8 +407,7 @@ quer vincular de uma vez:
 O sistema busca o CIOT/VPO referenciados e preenche os grupos `infCIOT` / `valePed`
 do XML com os dados reais deles. **Não existe "MDF-e vinculado ao CT-e" e
 "MDF-e vinculado ao CIOT" separados — é uma emissão só**, e você vincula o que
-quiser. Se não referenciar CIOT/VPO, esses grupos simplesmente **não saem** no XML
-(o `infANTT` fica só com o `RNTRC`) — nada é inventado. (Há ainda os campos manuais
+quiser. Sem Vale-Pedágio, o grupo `valePed` simplesmente **não sai** no XML; nada é inventado. (Há ainda os campos manuais
 `ciot`/`valePedagio` para uso avançado, mas o recomendado é referenciar.)
 
 ### NFS-e (Nacional) — emissão
@@ -410,7 +433,8 @@ O cancelamento usa `chaveAcesso = "<chave de 50 dígitos>"` (retornada na emiss�
   "inicioViagem": "2026-12-31T08:00:00Z"
 }
 ```
-Se `frete.valor < frete.pisoMinimo`, a geração é **bloqueada** (`CIOT-102`).
+Troque `inicioViagem` por uma data entre hoje e 30 dias à frente (fora disso: `CIOT-208`/`CIOT-271`).
+Na carga lotação (`tipoOperacao` 1, o padrão), se `frete.valor < frete.pisoMinimo`, a geração é **bloqueada** (`CIOT-102`).
 
 ### Vale-Pedágio — emissão
 ```json
@@ -419,10 +443,10 @@ Se `frete.valor < frete.pisoMinimo`, a geração é **bloqueada** (`CIOT-102`).
   "transportador": { "documento": "52998224725", "nome": "Motorista" },
   "veiculo": { "placa": "ABC1D23", "eixos": 6 },
   "rota": { "origem": "Sao Paulo/SP", "destino": "Rio de Janeiro/RJ" },
-  "valor": 250.00, "formaPagamento": "CARTAO"
+  "valor": 250.00, "formaPagamento": "TAG"
 }
 ```
-`formaPagamento` = `ESPECIE`/`DINHEIRO` → rejeita com `VP-103`.
+`formaPagamento` aceita `TAG`, `OCR`, `PLACA` ou `LEITURA DE PLACA`; qualquer outra (inclusive cartão e cupom, já extintos) rejeita com `VP-103`.
 
 ---
 
@@ -467,11 +491,11 @@ de cada catálogo e o que ficou como **aproximação**.
 
 | Catálogo | Fonte | Observação |
 |----------|-------|------------|
-| **NF-e** (`cStat`) | Tabela pública replicada pela biblioteca open-source [`nfephp-org/sped-nfe`](https://github.com/nfephp-org/sped-nfe) (`storage/cstat.json`). | Base real da tabela oficial da SEFAZ. |
+| **NF-e** (`cStat`) | [MOC 7.0, Anexo I](https://www.confaz.fazenda.gov.br/legislacao/arquivo-manuais/moc7-anexo-i-leiaute-e-rv.pdf) e notas técnicas, com complemento de [`nfephp-org/sped-nfe`](https://github.com/nfephp-org/sped-nfe). | 934 códigos em `src/catalogos/nfe-moc7.ts`. |
 | **CT-e** (`cStat`) | **Tabela oficial completa de rejeições do MOC CT-e 4.00, Anexo I** (393 códigos, incluindo as NTs da reforma tributária), transcrita de [buscadorncm.com.br/cte/rejeicoes](https://buscadorncm.com.br/cte/rejeicoes) para `src/catalogos/cte-moc400.ts`. Códigos de status/evento fora dessa tabela (100, 101, 135, 217, 220, **528**...) continuam em `cte.ts`. | Completo. Os códigos antigos 306/319/320/321/489/490 tinham significado errado e foram corrigidos pelo texto oficial. |
-| **MDF-e** (`cStat`) | Mesma família SEFAZ. Confirmado publicamente: **132** "Encerramento de MDF-e homologado". | Subconjunto dos códigos mais usados. |
-| **NFS-e** | Layout do **Padrão Nacional** (SEFIN Nacional / SPED): XML `NFSe` + `DPS` e **DANFSe v1.0**, replicados de uma NFS-e nacional real. Catálogo de erros na série `E` do **ABRASF**. | ⚠️ **APROXIMAÇÃO nos códigos de erro.** O layout (XML/DANFSe) segue o Padrão Nacional real. Já a tabela de **códigos de erro** não é nacional única — usamos a série `E` do ABRASF. Os marcadores de sucesso `A000`/`A001` são **próprios deste sandbox** (o padrão devolve o XML da nota, sem código numérico de sucesso). |
-| **CIOT** (ANTT) | Regras reais da **Resolução ANTT nº 6.078 / Portaria SUROC nº 16/2026**: CIOT obrigatório para todo transporte remunerado; **frete abaixo do piso mínimo bloqueia a geração**; cancelamento até **24h antes do início**; encerramento em até 5 dias. | ⚠️ **APROXIMAÇÃO nos códigos.** A ANTT **não** publica tabela numérica de status como a SEFAZ. Os códigos `CIOT-xxx` são marcadores **deste sandbox**; as **regras** que eles representam são reais. |
+| **MDF-e** (`cStat`) | **MOC MDF-e 3.00b** e notas técnicas 2024.001, 2024.002, 2025.001 e 2026.001 ([portal SVRS](https://dfe-portal.svrs.rs.gov.br/Mdfe/Documentos)); tabela de rejeições em `src/catalogos/mdfe-moc300.ts`. | 219 rejeições oficiais. Só o modal rodoviário é simulado; os demais rejeitam com 580. |
+| **NFS-e** | [Documentação técnica do Sistema Nacional NFS-e](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica), leiaute 1.02: XML `NFSe` + `DPS`, evento `e101101` e **DANFSe v2.1**. | Códigos `E` **oficiais** (Anexos I e II). `A000`/`A001` (sucesso) são marcadores **deste sandbox**: a API real não devolve código de sucesso. O grupo IBS/CBS ainda não é emitido. |
+| **CIOT** (ANTT) | Regras reais da **Resolução ANTT nº 6.078 / Portaria SUROC nº 16/2026**: CIOT obrigatório para todo transporte remunerado; **frete abaixo do piso mínimo bloqueia a geração**; cancelamento até **24h antes do início**; encerramento em até 5 dias. | Códigos `CIOT-000` a `CIOT-110` são marcadores **deste sandbox**. Os `CIOT-2xx`/`CIOT-3xx` são o prefixo mais o **código oficial da ANTT** ([DCS PEF v1.2](https://www.gov.br/antt/pt-br/assuntos/cargas/ciot-para-todos-1/dcs_pef_v1-2.pdf)). Equivalências no cabeçalho de `src/catalogos/ciot.ts`. |
 | **Vale-Pedágio** (ANTT) | **Lei nº 10.209/2001** + regulamentação ANTT (Lei 10.561/2002): obrigatório no transporte de carga; responsabilidade do embarcador; fornecido **até o embarque**; **vedada antecipação em espécie**; multa de R$ 3.000/veículo/viagem. | ⚠️ **APROXIMAÇÃO nos códigos.** Sem tabela numérica oficial. Os códigos `VP-xxx` são marcadores **deste sandbox**; as **regras** são reais. |
 
 ### Prazos de cancelamento

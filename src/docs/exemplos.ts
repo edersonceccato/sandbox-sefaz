@@ -5,15 +5,28 @@
 // Os CNPJ/CPF abaixo sao validos no modulo 11 (senao a API rejeita de verdade).
 // ─────────────────────────────────────────────
 
+import { dataIso } from '../shared/xml/base-xml'
+import { calcularDvModulo11 } from '../shared/utils/chave-acesso'
+
 const CNPJ = '11222333000181'
 const CPF = '52998224725'
-const CHAVE_EXEMPLO = '35260711222333000181550010000003211000069047'
+// Chaves do mes corrente: a SEFAZ recusa documento antigo demais.
+const chaveDeExemplo = (modelo: string) => {
+  const base = `35${dataIso(new Date()).slice(2, 7).replace('-', '')}${CNPJ}${modelo}001000000321100006904`
+  return base + calcularDvModulo11(base)
+}
+const CHAVE_EXEMPLO = chaveDeExemplo('55')
+const CHAVE_CTE = chaveDeExemplo('57')
+const CHAVE_MDFE = chaveDeExemplo('58')
+// Sempre no futuro: data fixa venceria (CIOT recusa viagem passada ou a mais de 30 dias).
+// ponytail: calculada no boot; reinicie o servidor ao menos a cada 6 dias ou o exemplo vence.
+const INICIO_VIAGEM = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
 // ── NF-e ──
 export const EXEMPLO_EMITIR_NFE = {
   emitente: {
     documento: CNPJ,
-    ie: '111111111111',
+    ie: '123456785004',
     nome: 'EMPRESA TREINO LTDA',
     endereco: {
       logradouro: 'RUA A',
@@ -105,7 +118,7 @@ export const EXEMPLO_EMITIR_CTE = {
 }
 
 export const EXEMPLO_CANCELAR_CTE = {
-  chaveAcesso: CHAVE_EXEMPLO,
+  chaveAcesso: CHAVE_CTE,
   justificativa: 'Cancelamento de teste do conhecimento de transporte eletronico',
 }
 
@@ -124,32 +137,44 @@ export const EXEMPLO_EMITIR_MDFE = {
   ufFim: 'MT',
   municipioCarregamento: { codMunicipio: '3518800', municipio: 'GUARULHOS' },
   percurso: ['MS', 'GO'],
-  documentos: [{ tipo: 'CTE', chave: CHAVE_EXEMPLO, codMunDescarga: '5108402', municipioDescarga: 'VARZEA GRANDE' }],
+  documentos: [{ tipo: 'CTE', chave: CHAVE_CTE, codMunDescarga: '5108402', municipioDescarga: 'VARZEA GRANDE' }],
   veiculo: {
     placa: 'ABC1D23',
     renavam: '12345678900',
     uf: 'SP',
     condutor: { nome: 'MOTORISTA DE TREINAMENTO', cpf: CPF },
-    proprietario: { documento: CNPJ, rntrc: '12345678', nome: 'COOPERATIVA DE TRANSPORTES', uf: 'SP' },
   },
   rntrc: '00000000',
+  // Prestador de servico rodoviario precisa de CIOT (684) e, com um so documento,
+  // dos dados da carga lotacao e do pagamento (726/302).
+  ciot: '123456789012',
+  contratante: { nome: 'EMBARCADOR CONTRATANTE LTDA', documento: CNPJ },
+  lotacao: { cepCarregamento: '07042250', cepDescarregamento: '78120850' },
+  pagamento: {
+    nome: 'TRANSPORTADORA TREINO LTDA',
+    documento: CNPJ,
+    componentes: [{ tipo: '04', valor: 11400 }],
+    valorContrato: 11400,
+    indicador: '0',
+    banco: { codBanco: '001', codAgencia: '0001' },
+  },
   seguros: [{ seguradora: 'SEGURADORA EXEMPLO S.A.', cnpj: CNPJ, apolice: '0000000001', averbacao: '0000000000000000000000001' }],
   produtoPredominante: 'OUTROS',
   ncm: '39032000',
   valorCarga: 219241.86,
   pesoKg: 15855,
-  inicioViagem: '2026-12-31T08:00:00Z',
+  inicioViagem: INICIO_VIAGEM,
   observacoes: 'Documento emitido em ambiente de treinamento.',
 }
 
 export const EXEMPLO_ENCERRAR_MDFE = {
-  chaveAcesso: CHAVE_EXEMPLO,
+  chaveAcesso: CHAVE_MDFE,
   ufEncerramento: 'MT',
   municipioEncerramento: '5108402',
 }
 
 export const EXEMPLO_CANCELAR_MDFE = {
-  chaveAcesso: CHAVE_EXEMPLO,
+  chaveAcesso: CHAVE_MDFE,
   justificativa: 'Cancelamento de teste do manifesto de documentos fiscais',
 }
 
@@ -180,7 +205,7 @@ export const EXEMPLO_EMITIR_NFSE = {
 }
 
 export const EXEMPLO_CANCELAR_NFSE = {
-  chaveAcesso: '4208203112223330001810000000000000010000000000000001',
+  chaveAcesso: '42082032211222333000181000000000000226120100121116',
   justificativa: 'Cancelamento de teste da nota de servico',
 }
 
@@ -191,7 +216,7 @@ export const EXEMPLO_EMITIR_CIOT = {
   veiculo: { placa: 'ABC1D23' },
   carga: { origem: 'GUARULHOS/SP', destino: 'VARZEA GRANDE/MT', pesoKg: 15855 },
   frete: { valor: 11400.0, formaPagamento: 'PIX', pisoMinimo: 5000.0 },
-  inicioViagem: '2026-12-31T08:00:00Z',
+  inicioViagem: INICIO_VIAGEM,
   distanciaKm: 1345,
 }
 
@@ -207,11 +232,11 @@ export const EXEMPLO_EMITIR_VP = {
   veiculo: { placa: 'ABC1D23', eixos: 6 },
   rota: { origem: 'GUARULHOS/SP', destino: 'VARZEA GRANDE/MT' },
   valor: 732.3,
-  formaPagamento: 'CARTAO',
+  formaPagamento: 'TAG',
   cnpjFornecedor: '99999999000191',
 }
 
 export const EXEMPLO_CANCELAR_VP = {
-  codigo: 'VP00000000000000',
+  codigo: '00000000000000',
   justificativa: 'Cancelamento do vale-pedagio de teste',
 }

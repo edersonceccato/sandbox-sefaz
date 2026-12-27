@@ -1,114 +1,44 @@
 // ─────────────────────────────────────────────
 // Catalogo de cStat da NF-e (modelo 55) - AMBIENTE DE TREINAMENTO
-// Fonte: tabela publica de cStat replicada pela biblioteca
-// open-source nfephp-org/sped-nfe (storage/cstat.json).
-// NAO foram inventados codigos - todos vem da tabela real.
+//
+// 1) Tabela oficial completa (MOC 7.0 + NT 2025.002) em ./nfe-moc7.ts.
+//    Ela PREVALECE: varios codigos antigos deste arquivo tinham significado
+//    errado. Ex.: 220 e "destinatario igual ao emitente", nao "prazo de
+//    cancelamento" (que e o 501).
+// 2) Abaixo: codigos que nao estao naquela tabela.
+//    - 155: MOC 7.0 Visao Geral, item 5.9.4
+//      https://www.confaz.fazenda.gov.br/legislacao/arquivo-manuais/moc7-visao-geral.pdf
+//    - 202, 216, 420, 491, 493: textos oficiais replicados em
+//      https://github.com/nfephp-org/sped-nfe (storage/cstat.json)
+// NAO foram inventados codigos.
 // ─────────────────────────────────────────────
 
 import { montarCatalogo } from './tipos'
+import { CSTAT_NFE_MOC7 } from './nfe-moc7'
 
-const MAPA_NFE: Record<string, string> = {
-  '100': 'Autorizado o uso da NF-e',
-  '101': 'Cancelamento de NF-e homologado',
-  '102': 'Inutilizacao de numero homologado',
-  '103': 'Lote recebido com sucesso',
-  '104': 'Lote processado',
-  '105': 'Lote em processamento',
-  '106': 'Lote nao localizado',
-  '107': 'Servico em Operacao',
-  '108': 'Servico Paralisado Momentaneamente (curto prazo)',
-  '109': 'Servico Paralisado sem Previsao',
-  '110': 'Uso Denegado',
-  '111': 'Consulta cadastro com uma ocorrencia',
-  '112': 'Consulta cadastro com mais de uma ocorrencia',
-  '124': 'EPEC Autorizado',
-  '128': 'Lote de Evento Processado',
-  '135': 'Evento registrado e vinculado a NF-e',
-  '136': 'Evento registrado, mas nao vinculado a NF-e',
-  '150': 'Autorizado o uso da NF-e, autorizacao fora de prazo',
-  '151': 'Cancelamento de NF-e homologado fora de prazo',
+const COMPLEMENTO_NFE: Record<string, string> = {
   '155': 'Cancelamento homologado fora de prazo',
-  '201': 'Rejeicao: Numero maximo de numeracao a inutilizar ultrapassou o limite',
-  '202': 'Rejeicao: Falha no reconhecimento da autoria ou integridade do arquivo digital',
-  '203': 'Rejeicao: Emissor nao habilitado para emissao de NF-e',
-  '204': 'Rejeicao: Duplicidade de NF-e',
-  '205': 'Rejeicao: NF-e esta denegada na base de dados da SEFAZ',
-  '206': 'Rejeicao: NF-e ja esta inutilizada na Base de dados da SEFAZ',
-  '207': 'Rejeicao: CNPJ do emitente invalido',
-  '208': 'Rejeicao: CNPJ do destinatario invalido',
-  '209': 'Rejeicao: IE do emitente invalida',
-  '210': 'Rejeicao: IE do destinatario invalida',
-  '211': 'Rejeicao: IE do substituto invalida',
-  '212': 'Rejeicao: Data de emissao NF-e posterior a data de recebimento',
-  '213': 'Rejeicao: CNPJ-Base do Emitente difere do CNPJ-Base do Certificado Digital',
-  '214': 'Rejeicao: Tamanho da mensagem excedeu o limite estabelecido',
-  '215': 'Rejeicao: Falha no schema XML',
-  '216': 'Rejeicao: Chave de Acesso difere da cadastrada',
-  '217': 'Rejeicao: NF-e nao consta na base de dados da SEFAZ',
-  '218': 'Rejeicao: NF-e ja esta cancelada na base de dados da SEFAZ',
-  '219': 'Rejeicao: Circulacao da NF-e verificada',
-  '220': 'Rejeicao: Prazo de Cancelamento superior ao previsto na Legislacao',
-  '221': 'Rejeicao: Confirmado o recebimento da NF-e pelo destinatario',
-  '228': 'Rejeicao: Data de Emissao muito atrasada',
-  '236': 'Rejeicao: Chave de Acesso com digito verificador invalido',
-  '237': 'Rejeicao: CPF do destinatario invalido',
-  '239': 'Rejeicao: Cabecalho - Versao do arquivo XML nao suportada',
-  '243': 'Rejeicao: XML Mal Formado',
-  '245': 'Rejeicao: CNPJ Emitente nao cadastrado',
-  '246': 'Rejeicao: CNPJ Destinatario nao cadastrado',
-  '252': 'Rejeicao: Ambiente informado diverge do Ambiente de recebimento',
-  '253': 'Rejeicao: Digito Verificador da chave de acesso composta invalida',
-  '254': 'Rejeicao: NF-e complementar nao possui NF referenciada',
-  '255': 'Rejeicao: NF-e complementar possui mais de uma NF referenciada',
-  '256': 'Rejeicao: Uma NF-e da faixa ja esta inutilizada na Base de dados da SEFAZ',
-  '267': 'Rejeicao: NF Complementar referencia uma NF-e inexistente',
-  '287': 'Rejeicao: Codigo Municipio do FG - ISSQN: digito invalido',
-  '297': 'Rejeicao: Assinatura difere do calculado',
-  '301': 'Uso Denegado: Irregularidade fiscal do emitente',
-  '302': 'Uso Denegado: Irregularidade fiscal do destinatario',
-  '303': 'Uso Denegado: Destinatario nao habilitado a operar na UF',
-  '304': 'Rejeicao: Pedido de Cancelamento para NF-e com evento da Suframa',
-  '321': 'Rejeicao: NF-e de devolucao de mercadoria nao possui documento fiscal referenciado',
-  '327': 'Rejeicao: CFOP invalido para NF-e com finalidade de devolucao de mercadoria',
-  '404': 'Rejeicao: Uso de prefixo de namespace nao permitido',
-  '420': 'Rejeicao: Cancelamento para NF-e ja cancelada',
-  '450': 'Rejeicao: Modelo da NF-e diferente de 55',
-  '451': 'Rejeicao: Processo de emissao informado invalido',
-  '478': 'Rejeicao: Local da entrega nao informado para faturamento',
-  '489': 'Rejeicao: CNPJ informado invalido (DV ou zeros)',
-  '490': 'Rejeicao: CPF informado invalido (DV ou zeros)',
-  '491': 'Rejeicao: O tpEvento informado invalido',
-  '494': 'Rejeicao: Chave de Acesso inexistente',
-  '501': 'Rejeicao: Pedido de Cancelamento intempestivo',
-  '502': 'Rejeicao: Erro na Chave de Acesso - Campo Id nao corresponde',
-  '506': 'Rejeicao: Data de Saida menor que a Data de Emissao',
-  '509': 'Rejeicao: Informado codigo de municipio diferente de 9999999',
-  '528': 'Rejeicao: Valor do ICMS difere do produto BC e Aliquota',
-  '539': 'Rejeicao: Duplicidade de NF-e com diferenca na Chave de Acesso',
-  '564': 'Rejeicao: Total do Produto / Servico difere do somatorio dos itens',
-  '594': 'Rejeicao: O numero de sequencia do evento informado e maior',
-  '595': 'Rejeicao: Obrigatoria a informacao da justificativa do evento',
-  '596': 'Rejeicao: Evento apresentado fora do prazo',
-  '598': 'Rejeicao: NF-e emitida em ambiente de homologacao',
-  '610': 'Rejeicao: Total da NF difere do somatorio dos Valores',
-  '628': 'Rejeicao: Total da NF superior ao valor limite estabelecido',
-  '999': 'Rejeicao: Erro nao catalogado',
+  '202': 'Rejeição: Falha no reconhecimento da autoria ou integridade do arquivo digital',
+  '216': 'Rejeição: Chave de Acesso difere da cadastrada',
+  '420': 'Rejeição: Cancelamento para NF-e já cancelada',
+  '491': 'Rejeição: O tpEvento informado inválido',
+  '493': 'Rejeição: Evento não atende o Schema XML específico',
 }
 
-export const CATALOGO_NFE = montarCatalogo(MAPA_NFE)
+// A tabela oficial vem por ultimo: em caso de conflito, ela vence.
+export const CATALOGO_NFE = montarCatalogo({ ...COMPLEMENTO_NFE, ...CSTAT_NFE_MOC7 })
 
-// Codigos-chave usados nas regras de negocio da NF-e.
+// Codigos-chave usados no fluxo de emissao/cancelamento da NF-e.
 export const CODIGOS_NFE = {
   AUTORIZADO: '100',
   CANCELAMENTO_HOMOLOGADO: '101',
-  CNPJ_EMITENTE_INVALIDO: '207',
-  CNPJ_DESTINATARIO_INVALIDO: '208',
-  CPF_DESTINATARIO_INVALIDO: '237',
-  NAO_CONSTA: '217',
-  JA_CANCELADA: '218',
-  PRAZO_CANCELAMENTO_EXCEDIDO: '220',
-  CANCELAMENTO_INTEMPESTIVO: '501',
-  COMPLEMENTAR_SEM_REFERENCIA: '254',
-  TOTAL_DIVERGENTE: '610',
-  JUSTIFICATIVA_OBRIGATORIA: '595',
+  CHAVE_DV_INVALIDO: '236',
+  // Justificativa (xJust, 15 a 255 caracteres) ausente ou fora do tamanho -> falha no schema do evento.
+  JUSTIFICATIVA_OBRIGATORIA: '493',
+  CHAVE_INEXISTENTE: '494',
+  PRAZO_CANCELAMENTO_EXCEDIDO: '501',
+  // Segundo cancelamento da mesma nota: o evento 110111 ja existe para a chave.
+  JA_CANCELADA: '573',
+  CHAVE_MODELO_INVALIDO: '618',
+  COM_CTE_OU_MDFE: '690',
 } as const

@@ -33,15 +33,18 @@ Emite um CT-e simulado e devolve o **XML no layout oficial** (\`cteProc\`), o **
 - Remetente/destinatario/expedidor/recebedor/tomador: CNPJ, CPF, IE e municipio (ex.: **415**, **416**, **419**, **418**, **532**, **208**, **237**, **210**, **428**, **437**, **444**, **448**)
 - Participantes por tipo de servico **469**/**470**/**474**/**475**; tomador **460-463**, **481**, **482**, **617**, **799**
 - Municipio de inicio/termino **541**/**456**/**542**/**414**
-- CFOP: nao e de transporte **676**, matriz 5/6/7 **519**, 5932/6932 **524**/**908**
+- Schema do XML **215**: CST do ICMS fora de 00/20/40/41/51/60/90/SN, CST 20 sem \`pRedBC\`, UF inexistente, tipos diferentes misturados em \`documentos\`
+- CFOP: fora da relacao do MOC **676**, matriz 5/6/7 **519**, 5932/6932 **524**/**908**
 - Valores: vRec > vTPrest **531**, limite **650**, ICMS != BC x aliquota **675**, valor da carga **581**
-- Documentos: **693**, **694**, **521**, **747**, chave NF-e **843**, NF-e duplicada **527**, chave CT-e anterior **844**, NF-e/CT-e cancelado no sandbox **652**/**750**
+- Documentos: **693**, **694**, **521**, **651**, **747**, **601**, chave NF-e **843**, NF-e duplicada **527**, chave CT-e anterior **844**, CT-e anterior repetido **543**, emissor do CT-e anterior diferente do tomador **745**, NF-e/CT-e cancelado no sandbox **652**/**750**
 - Modal rodoviario: RNTRC (ANTT) diferente de 8 digitos/ISENTO -> **580**
-- Complemento (**849**, **267**, **655**, **491**, **269**, **800-803**, **811**, **812**, **835**) e Substituto (**847**, **568**, **569**, **571**, **510**, **553**, **563**, **511**, **512**, **550**, **551**, **559**, **560**, **834**)
+- Complemento (**849**, **267**, **655**, **491**, **269**, **800-803**, **811**, **812**, **835**, **520**, **657**, **804**, **805**) e Substituto (**847**, **568**, **569**, **570**, **571**, **659**, **510**, **553**, **563**, **511**, **512**, **550**, **551**, **559**, **560**, **834**, **552**, **738**, **734**)
 - Serie reservada 890-899 **670**; numero ja usado **204**
 
 **Detalhes**
 - \`numero\` e opcional: sem ele, o sandbox atribui o proximo numero da serie (por CNPJ + serie).
+- \`icms.cst\`: \`00\`, \`20\` (com \`pRedBC\`), \`40\`, \`41\`, \`51\`, \`60\`, \`90\` ou \`SN\` (Simples Nacional). Sem \`vICMS\`, o valor e calculado.
+- Em subcontratacao/redespacho, o CT-e anterior vai em \`documentos\` com \`tipo: "CTE"\` e o tomador deve ser quem o emitiu.
 - Em \`documentos\` da para informar containers (\`infUnidCarga\`) e unidade de transporte com lacres.
 - Use \`_simular\` com qualquer cStat de \`GET /catalogos/cte\`.
 
@@ -77,8 +80,9 @@ com a rejeicao **528**. So libera depois de **encerrar o MDF-e** (\`POST /mdfe/e
 
 **Demais regras**
 - Prazo de **7 dias (168h)** a partir da emissao -> fora do prazo, rejeicao **220**
-- Justificativa obrigatoria, de **15 a 255 caracteres** -> rejeicao **595**
-- CT-e ja cancelado -> rejeicao **218** · CT-e inexistente -> rejeicao **217**
+- Justificativa obrigatoria, de **15 a 255 caracteres** -> rejeicao **630** (falha no schema do evento)
+- Chave invalida ou de outro modelo -> rejeicao **236** · CT-e inexistente -> rejeicao **217** · ja cancelado -> rejeicao **218**
+- CT-e Substituto -> rejeicao **574** · com CT-e Substituto associado -> **576** · com CT-e Complementar autorizado -> **660**
         `.trim(),
         body: schemaCancelarCte,
         exemplo: EXEMPLO_CANCELAR_CTE,
