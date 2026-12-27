@@ -8,11 +8,11 @@
 
 import { z } from 'zod'
 
-// Marca um schema como "somente documental": o tipo de ENTRADA vira unknown
+// Marca um schema como "somente documental": o tipo vira unknown
 // (assim o TypeScript aceita devolver o objeto cru do Prisma, com Date e
 // Decimal), mas o JSON Schema publicado no Swagger continua completo.
-function documental<S extends z.ZodTypeAny>(schema: S) {
-  return z.preprocess((valor) => valor, schema)
+function documental(schema: z.ZodType) {
+  return schema as z.ZodType<unknown>
 }
 
 // ── Links dos arquivos gerados ──
@@ -46,7 +46,7 @@ export const schemaRespostaEmissao = z
       .optional()
       .describe('XML completo no layout oficial (nfeProc/cteProc/mdfeProc/NFSe). No CIOT e no Vale-Pedagio vem o JSON de integracao da ANTT'),
     pdfBase64: z.string().optional().describe('Representacao grafica (DANFE/DACTE/DAMDFE/DANFSe/comprovante) em PDF codificado em base64'),
-    dados: z.record(z.any()).optional().describe('Campos extras do documento (ex.: verificador e senha do CIOT, nNFSe e nDPS da NFS-e)'),
+    dados: z.record(z.string(), z.any()).optional().describe('Campos extras do documento (ex.: verificador e senha do CIOT, nNFSe e nDPS da NFS-e)'),
     arquivos: schemaLinksArquivos.optional(),
     aviso: z.string().describe('Marca d agua textual do ambiente de treinamento'),
   })

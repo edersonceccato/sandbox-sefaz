@@ -180,7 +180,7 @@ E daqui que sai o valor do campo \`_simular\` das rotas de emissao/cancelamento.
           200: z.object({
             tipo: z.string(),
             total: z.number().int().describe('Quantidade de codigos no catalogo'),
-            codigos: z.record(schemaCodigoCatalogo).describe('Mapa codigo -> { cstat, mensagem, sucesso }'),
+            codigos: z.record(z.string(), schemaCodigoCatalogo).describe('Mapa codigo -> { cstat, mensagem, sucesso }'),
           }),
           404: schemaErro.describe('Catalogo inexistente'),
         },

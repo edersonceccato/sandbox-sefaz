@@ -111,7 +111,7 @@ CT-e emitido -> MDF-e emitido vinculando o CT-e
 // Se URL_PUBLICA estiver definida (deploy), ela e a base; senao, localhost.
 const URL_BASE = ambiente.URL_PUBLICA || `http://localhost:${ambiente.PORT}`
 
-type EntradaTransform = { schema: FastifySchema; url: string }
+type EntradaTransform = Parameters<typeof jsonSchemaTransform>[0]
 type SchemaLivre = Record<string, unknown>
 
 // ─────────────────────────────────────────────
@@ -123,8 +123,9 @@ type SchemaLivre = Record<string, unknown>
 //   2. os campos `exemplo` e `exemploResposta` da rota viram o exemplo que o
 //      Swagger UI ja deixa preenchido no "Try it out".
 // ─────────────────────────────────────────────
-export function transformarSchema({ schema, url }: EntradaTransform) {
-  if (!schema) return jsonSchemaTransform({ schema, url })
+export function transformarSchema(entrada: EntradaTransform) {
+  const { schema } = entrada
+  if (!schema) return jsonSchemaTransform(entrada)
 
   const { exemplo, exemploResposta, response, ...resto } = schema as SchemaLivre & FastifySchema
 
@@ -137,7 +138,7 @@ export function transformarSchema({ schema, url }: EntradaTransform) {
     else respostasCruas[status] = resposta
   }
 
-  const convertido = jsonSchemaTransform({ schema: { ...resto, response: respostasZod } as FastifySchema, url })
+  const convertido = jsonSchemaTransform({ ...entrada, schema: { ...resto, response: respostasZod } as FastifySchema })
   const resultado = convertido.schema as SchemaLivre
 
   // Devolve as respostas binarias intactas.

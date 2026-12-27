@@ -22,6 +22,12 @@ import { rotasValePedagio } from './modules/valepedagio/valepedagio.routes'
 import { rotasConsulta } from './modules/consulta/consulta.routes'
 import { rotasArquivos } from './modules/arquivos/arquivos.routes'
 
+// Mensagens padrao de validacao em portugues.
+z.config({
+  ...z.locales.pt(),
+  customError: (falha) => (falha.code === 'invalid_type' && falha.input === undefined ? 'Campo obrigatorio' : undefined),
+})
+
 export async function montarApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: true, bodyLimit: 5 * 1024 * 1024 })
 
@@ -57,8 +63,8 @@ export async function montarApp(): Promise<FastifyInstance> {
       return reply.status(400).send({
         message: 'Dados invalidos',
         errors: erro.validation.map((falha) => ({
-          campo: falha.params.issue.path.join('.') || '(raiz)',
-          mensagem: falha.params.issue.message,
+          campo: falha.instancePath.slice(1).replaceAll('/', '.') || '(raiz)',
+          mensagem: falha.message,
         })),
       })
     }
@@ -66,7 +72,7 @@ export async function montarApp(): Promise<FastifyInstance> {
     if (erro instanceof ZodError) {
       return reply.status(400).send({
         message: 'Dados invalidos',
-        errors: erro.errors.map((e) => ({ campo: e.path.join('.'), mensagem: e.message })),
+        errors: erro.issues.map((e) => ({ campo: e.path.join('.'), mensagem: e.message })),
       })
     }
     // Erros HTTP conhecidos (BadRequest, NaoEncontrado).

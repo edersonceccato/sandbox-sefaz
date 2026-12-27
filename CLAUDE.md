@@ -45,6 +45,8 @@ para serem cópias fiéis dos oficiais (não mais versões simplificadas):
 Swagger UI em **`/docs`** (+ `/docs/json` e `/docs/yaml`), gerado **das próprias
 rotas** — mexeu no schema, a doc muda junto.
 
+- **zod 4**: mensagens padrão de validação em português (`z.config` em `app.ts`). `overrides` no
+  `package.json` corrige dependências do Prisma 6 com alerta no `npm audit`; remover ao trocar de versão.
 - **`fastify-type-provider-zod`**: `validatorCompiler` global valida o corpo/params/
   query pelos schemas Zod declarados em cada rota (o helper `shared/utils/validar.ts`
   saiu; o formato de erro 400 `{ message, errors:[{campo,mensagem}] }` foi mantido no
@@ -177,4 +179,3 @@ cada catálogo). Para testar rápido: `npm run dev` e importar a coleção em
   adiamentos de 2027 em cada documento (NF-e, CT-e e NFS-e têm datas diferentes).
 - Autenticação e isolamento por usuário, se for hospedado para várias pessoas
   (`GET /documentos` lista tudo). Declarar o `securityScheme` no `registrarDocumentacao`.
-- Atualizar `zod` para a versão 4 (alerta do `npm audit`; é mudança incompatível).

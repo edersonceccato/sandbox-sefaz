@@ -87,9 +87,9 @@ O que o pessoal encontra lá:
 ## Instalação
 
 ### 1. Pré-requisitos
-- Node.js 18+
-- Um PostgreSQL acessível (você já tem instalado no seu servidor). **Não** usamos
-  Docker/Postgres embutido — a API só precisa de uma `DATABASE_URL`.
+- Node.js 22+
+- Um PostgreSQL acessível, no seu computador ou no seu servidor. A API só precisa da
+  `DATABASE_URL`; se o banco ainda não existir, o `prisma migrate deploy` cria.
 
 ### 2. Passos
 
@@ -128,7 +128,7 @@ A API sobe em `http://localhost:3333` (configurável via `PORT`/`HOST`).
 |----------|--------|-----------|
 | `DATABASE_URL` | — | **Obrigatória.** Conexão com o Postgres externo. |
 | `PORT` | `3333` | Porta da API. |
-| `HOST` | `0.0.0.0` | Host de bind. |
+| `HOST` | `0.0.0.0` | Host de bind. A API não tem login: use `127.0.0.1` para só o seu computador acessar. |
 | `URL_PUBLICA` | *(vazio)* | URL pública do sandbox (ex.: `https://sandbox.exemplo.com.br`). Usada no servidor exibido no Swagger e nos links do campo `arquivos`. Vazia = links relativos. |
 | `TP_AMB` | `2` | Ambiente fiscal (2 = homologação/treinamento). |
 | `PRAZO_CANCELAMENTO_NFE_HORAS` | `24` | Prazo de cancelamento da NF-e. |
