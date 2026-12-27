@@ -2,16 +2,18 @@
 // Rotas do CIOT (ANTT).
 //   POST /ciot/emitir     -> gera o CIOT (bloqueia se frete < piso minimo)
 //   POST /ciot/cancelar   -> cancela (ate 24h antes do inicio do transporte)
+//   POST /ciot/encerrar   -> encerra (ate 5 dias do termino previsto)
+//   POST /ciot/retificar  -> retifica (so carga fracionada, ate o encerramento)
 //
 // Os schemas Zod declarados aqui validam a requisicao E geram a
 // documentacao no Swagger (/docs).
 // ─────────────────────────────────────────────
 
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
-import { schemaEmitirCiot, schemaCancelarCiot } from './ciot.schemas'
-import { emitirCiot, cancelarCiot } from './ciot.service'
-import { schemaRespostaEmissao, schemaRespostaCancelamento, schemaErro } from '../../shared/schemas/respostas'
-import { EXEMPLO_EMITIR_CIOT, EXEMPLO_CANCELAR_CIOT } from '../../docs/exemplos'
+import { schemaEmitirCiot, schemaCancelarCiot, schemaEncerrarCiot, schemaRetificarCiot } from './ciot.schemas'
+import { emitirCiot, cancelarCiot, encerrarCiot, retificarCiot } from './ciot.service'
+import { schemaRespostaEmissao, schemaRespostaCancelamento, schemaRespostaEvento, schemaErro } from '../../shared/schemas/respostas'
+import { EXEMPLO_EMITIR_CIOT, EXEMPLO_CANCELAR_CIOT, EXEMPLO_ENCERRAR_CIOT, EXEMPLO_RETIFICAR_CIOT } from '../../docs/exemplos'
 
 export const rotasCiot: FastifyPluginAsyncZod = async (app) => {
   app.post(
@@ -36,6 +38,7 @@ O numero do CIOT vem em \`chaveAcesso\` — e ele que se informa em \`ciotRef\` 
 - Rota (origem/destino) vazia -> **CIOT-104** · forma de pagamento vazia -> **CIOT-105**
 - Dinheiro, cheque ou "outros" para contratado TAC (CPF) -> **CIOT-204**
 - Inicio da viagem antes de hoje -> **CIOT-208** · mais de 30 dias a frente -> **CIOT-271**
+- Com \`fimViagem\` (termino previsto, opcional): antes do inicio -> **CIOT-270** · mais de 90 dias depois dele -> **CIOT-234**
 - Peso zerado -> **CIOT-226** · frete zerado -> **CIOT-319**
 
 \`inicioViagem\` (ISO 8601, em UTC ou com fuso, ex.: \`-03:00\`) tambem define o prazo de cancelamento.
@@ -69,7 +72,7 @@ Cancela o CIOT informado.
 
 **Regras**
 - So pode ser cancelado **ate 24 horas antes do inicio da viagem** -> depois disso, rejeicao **CIOT-107**
-- CIOT ja cancelado -> rejeicao **CIOT-108** · inexistente -> rejeicao **CIOT-106**
+- CIOT ja cancelado -> rejeicao **CIOT-108** · ja encerrado -> **CIOT-109** · inexistente -> rejeicao **CIOT-106**
 - Motivo (\`justificativa\`, ate 500 caracteres) e obrigatorio -> sem ele, rejeicao **CIOT-229** (nao ha o minimo de 15 caracteres da SEFAZ)
 - \`ciot\` aceita os 12 digitos ou os 16 do leiaute da ANTT (CIOT + verificador)
         `.trim(),
@@ -85,5 +88,62 @@ Cancela o CIOT informado.
       const resposta = await cancelarCiot(request.body)
       return reply.status(200).send(resposta)
     },
+  )
+
+  app.post(
+    '/ciot/encerrar',
+    {
+      schema: {
+        tags: ['CIOT'],
+        summary: 'Encerrar CIOT',
+        description: `
+Declara que a operacao de transporte terminou. O CIOT passa a **ENCERRADO** e nao pode mais ser cancelado nem retificado.
+
+**Regras** (Portaria SUROC 6/2026 e DCS da ANTT)
+- Prazo: ate **5 dias** depois do \`fimViagem\` informado na emissao. Passado o prazo, o CIOT e **encerrado
+  automaticamente** e a chamada volta **CIOT-109**. Sem \`fimViagem\`, nao ha prazo no sandbox
+- Antes do dia de inicio da viagem -> **CIOT-263**
+- \`pesoKg\` (peso transportado) e obrigatorio na carga lotacao -> **CIOT-239** · e vedado na fracionada -> **CIOT-274** · zerado -> **CIOT-226**
+- Ja encerrado -> **CIOT-109** · cancelado -> **CIOT-108** · inexistente -> **CIOT-106**
+
+O campo \`xml\` traz o **JSON de retorno** no leiaute da ANTT.
+        `.trim(),
+        body: schemaEncerrarCiot,
+        exemplo: EXEMPLO_ENCERRAR_CIOT,
+        response: {
+          200: schemaRespostaEvento.describe('Encerramento efetuado (CIOT-002) ou rejeitado (sucesso=false)'),
+          400: schemaErro,
+        },
+      },
+    },
+    async (request, reply) => reply.status(200).send(await encerrarCiot(request.body)),
+  )
+
+  app.post(
+    '/ciot/retificar',
+    {
+      schema: {
+        tags: ['CIOT'],
+        summary: 'Retificar CIOT de carga fracionada',
+        description: `
+Corrige o **valor do frete** e/ou o **peso da carga** de um CIOT ja gerado. O comprovante em PDF e refeito.
+
+**Regras** (Portaria SUROC 6/2026 e DCS da ANTT)
+- So carga **fracionada** (\`tipoOperacao\` 2) -> na lotacao, rejeicao **CIOT-320**
+- Ate o encerramento da operacao -> depois, **CIOT-109** · cancelado -> **CIOT-108** · inexistente -> **CIOT-106**
+- Frete zerado -> **CIOT-319** · peso zerado -> **CIOT-226**
+- Trocar o veiculo exige um CIOT novo
+
+O campo \`xml\` traz o **JSON de retorno** no leiaute da ANTT.
+        `.trim(),
+        body: schemaRetificarCiot,
+        exemplo: EXEMPLO_RETIFICAR_CIOT,
+        response: {
+          200: schemaRespostaEvento.describe('Retificacao efetuada (CIOT-003) ou rejeitada (sucesso=false)'),
+          400: schemaErro,
+        },
+      },
+    },
+    async (request, reply) => reply.status(200).send(await retificarCiot(request.body)),
   )
 }

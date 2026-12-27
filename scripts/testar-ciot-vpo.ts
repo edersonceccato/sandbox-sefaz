@@ -84,7 +84,7 @@ async function testarCiot() {
   // Datas: a ANTT compara o dia no horario de Brasilia.
   await eCiot('viagem hoje 00:00 (Brasilia)', ciot((p) => (p.inicioViagem = `${dataBrasilia(0)}T00:00:00-03:00`)), 'CIOT-000')
   await eCiot('viagem ontem 23:59 (Brasilia)', ciot((p) => (p.inicioViagem = `${dataBrasilia(-1)}T23:59:59-03:00`)), 'CIOT-208')
-  await eCiot('viagem em 30 dias, 23:59', ciot((p) => (p.inicioViagem = `${dataBrasilia(30)}T23:59:59-03:00`)), 'CIOT-000')
+  await eCiot('viagem em 30 dias, 23:59', ciot((p) => { delete p.fimViagem; p.inicioViagem = `${dataBrasilia(30)}T23:59:59-03:00` }), 'CIOT-000')
   await eCiot('viagem em 31 dias', ciot((p) => (p.inicioViagem = `${dataBrasilia(31)}T00:00:00-03:00`)), 'CIOT-271')
 
   await eCiot('corpo vazio', {}, '400')
@@ -106,6 +106,73 @@ async function testarCiot() {
   await cCiot('cancelar a menos de 24h', { ciot: perto.chaveAcesso, justificativa }, 'CIOT-107')
   const longe = await eCiot('viagem em mais de 24h', ciot((p) => (p.inicioViagem = daquiA(24.1))), 'CIOT-000')
   await cCiot('cancelar a mais de 24h', { ciot: longe.chaveAcesso, justificativa }, 'CIOT-001')
+}
+
+async function testarEncerramentoCiot() {
+  const eEnc = (nome: string, corpo: Payload, cstat: string) => esperar('/ciot/encerrar', `CIOT ${nome}`, corpo, cstat)
+  const eRet = (nome: string, corpo: Payload, cstat: string) => esperar('/ciot/retificar', `CIOT ${nome}`, corpo, cstat)
+  const consultar = async (chave: string): Promise<Payload> => (await (await fetch(`${BASE}/documentos/${chave}`)).json()) as Payload
+  const listarEventos = async (chave: string): Promise<Payload> => (await (await fetch(`${BASE}/documentos/${chave}/eventos`)).json()) as Payload
+  const hoje = `${dataBrasilia(0)}T23:59:59-03:00`
+  const pesoKg = 15000
+  const justificativa = 'Carga desistida'
+
+  // Termino previsto na emissao
+  await eCiot('termino no mesmo dia do inicio', ciot((p) => { p.inicioViagem = hoje; p.fimViagem = `${dataBrasilia(0)}T00:00:00-03:00` }), 'CIOT-000')
+  await eCiot('termino na vespera do inicio', ciot((p) => { p.inicioViagem = `${dataBrasilia(2)}T00:00:00-03:00`; p.fimViagem = `${dataBrasilia(1)}T23:59:59-03:00` }), 'CIOT-270')
+  await eCiot('termino em 90 dias', ciot((p) => { p.inicioViagem = hoje; p.fimViagem = `${dataBrasilia(90)}T12:00:00-03:00` }), 'CIOT-000')
+  await eCiot('termino em 91 dias', ciot((p) => { p.inicioViagem = hoje; p.fimViagem = `${dataBrasilia(91)}T00:00:00-03:00` }), 'CIOT-234')
+
+  // Encerramento da lotacao
+  const lotacao = await eCiot('lotacao que comeca hoje', ciot((p) => { p.inicioViagem = hoje; p.fimViagem = daquiA(48) }), 'CIOT-000')
+  await eEnc('encerrar lotacao sem peso', { ciot: lotacao.chaveAcesso }, 'CIOT-239')
+  await eEnc('encerrar com peso zero', { ciot: lotacao.chaveAcesso, pesoKg: 0 }, 'CIOT-226')
+  await eEnc('encerrar com verificador errado', { ciot: lotacao.chaveAcesso + (lotacao.dados.verificador === '0000' ? '0001' : '0000'), pesoKg }, 'CIOT-106')
+  await eEnc('encerrar _simular rejeicao', { ciot: lotacao.chaveAcesso, pesoKg, _simular: 'CIOT-263' }, 'CIOT-263')
+  await eRet('retificar lotacao', { ciot: lotacao.chaveAcesso, pesoKg }, 'CIOT-320')
+  const encerrado = await eEnc('encerrar com 16 digitos', { ciot: lotacao.chaveAcesso + lotacao.dados.verificador, pesoKg }, 'CIOT-002')
+  const retorno = JSON.parse(encerrado.xml ?? '{}')
+  conferir('CIOT retorno do encerramento no leiaute da ANTT', retorno.CodigoIdentificacaoOperacao === lotacao.chaveAcesso + lotacao.dados.verificador && retorno.Codigo === '110' && retorno.Protocolo === encerrado.protocolo && Boolean(retorno.DataEncerramento))
+  const gravado = await consultar(lotacao.chaveAcesso)
+  conferir('CIOT gravado como ENCERRADO', gravado.status === 'ENCERRADO' && Boolean(gravado.encerradoEm), gravado.status)
+  conferir('CIOT com 1 evento na lista', (await listarEventos(lotacao.chaveAcesso)).total === 1)
+  await eEnc('encerrar de novo', { ciot: lotacao.chaveAcesso, pesoKg }, 'CIOT-109')
+  await cCiot('cancelar encerrado', { ciot: lotacao.chaveAcesso, justificativa }, 'CIOT-109')
+  await eEnc('encerrar inexistente', { ciot: '000000000000', pesoKg }, 'CIOT-106')
+  await eEnc('encerrar sem CIOT', { pesoKg }, '400')
+
+  const futuro = await eCiot('viagem futura', ciot(), 'CIOT-000')
+  await eEnc('encerrar antes do inicio', { ciot: futuro.chaveAcesso, pesoKg }, 'CIOT-263')
+  await cCiot('cancelar viagem futura', { ciot: futuro.chaveAcesso, justificativa }, 'CIOT-001')
+  await eEnc('encerrar cancelado', { ciot: futuro.chaveAcesso, pesoKg }, 'CIOT-108')
+  await eEnc('encerrar cancelado com sucesso forcado', { ciot: futuro.chaveAcesso, pesoKg, _simular: 'CIOT-002' }, 'CIOT-108')
+  conferir('CIOT cancelado continua CANCELADO', (await consultar(futuro.chaveAcesso)).status === 'CANCELADO')
+
+  // Fracionada: retificacao e encerramento
+  const fracionada = await eCiot('fracionada que comeca hoje, sem termino', ciot((p) => { p.tipoOperacao = 2; p.inicioViagem = hoje }), 'CIOT-000')
+  await eRet('retificar sem nenhum campo', { ciot: fracionada.chaveAcesso }, '400')
+  await eRet('retificar com frete zero', { ciot: fracionada.chaveAcesso, valorFrete: 0 }, 'CIOT-319')
+  await eRet('retificar com peso zero', { ciot: fracionada.chaveAcesso, pesoKg: 0 }, 'CIOT-226')
+  await Promise.all([
+    eRet('retificar o frete', { ciot: fracionada.chaveAcesso, valorFrete: 12345.67 }, 'CIOT-003'),
+    eRet('retificar o peso ao mesmo tempo', { ciot: fracionada.chaveAcesso, pesoKg: 9000 }, 'CIOT-003'),
+  ])
+  const retificado = await consultar(fracionada.chaveAcesso)
+  conferir('CIOT retificado mantem as duas mudancas', Number(retificado.valorTotal) === 12345.67 && retificado.payload.carga.pesoKg === 9000, JSON.stringify(retificado.payload))
+  conferir('CIOT retificado tem PDF novo', retificado.pdfBase64 !== fracionada.pdfBase64 && retificado.status === 'AUTORIZADO')
+  await eEnc('encerrar fracionada com peso', { ciot: fracionada.chaveAcesso, pesoKg }, 'CIOT-274')
+  const juntos = await Promise.all(Array.from({ length: 5 }, () => post('/ciot/encerrar', { ciot: fracionada.chaveAcesso })))
+  conferir('5 encerramentos simultaneos: so um passa', juntos.filter((r) => r.cstat === 'CIOT-002').length === 1 && juntos.filter((r) => r.cstat === 'CIOT-109').length === 4)
+  await eRet('retificar encerrado', { ciot: fracionada.chaveAcesso, pesoKg: 1 }, 'CIOT-109')
+
+  // Encerramento automatico: _simular de sucesso permite emitir com datas passadas.
+  const noPassado = (diasFim: number) => ciot((p) => { p._simular = 'CIOT-000'; p.inicioViagem = `${dataBrasilia(-10)}T08:00:00-03:00`; p.fimViagem = `${dataBrasilia(diasFim)}T08:00:00-03:00` })
+  const noPrazo = await eCiot('terminou ha 5 dias', noPassado(-5), 'CIOT-000')
+  await eEnc('encerrar no ultimo dia do prazo', { ciot: noPrazo.chaveAcesso, pesoKg }, 'CIOT-002')
+  const vencido = await eCiot('terminou ha 6 dias', noPassado(-6), 'CIOT-000')
+  await eEnc('encerrar fora do prazo (ja encerrado automaticamente)', { ciot: vencido.chaveAcesso, pesoKg }, 'CIOT-109')
+  const automatico = await listarEventos(vencido.chaveAcesso)
+  conferir('CIOT vencido ENCERRADO por evento automatico', (await consultar(vencido.chaveAcesso)).status === 'ENCERRADO' && automatico.total === 1 && automatico.eventos[0].dados.automatico === true)
 }
 
 async function testarVpo() {
@@ -166,6 +233,7 @@ async function testarIntegracao() {
 
 async function main() {
   await testarCiot()
+  await testarEncerramentoCiot()
   await testarVpo()
   await testarIntegracao()
   console.log(falhas ? `\n${falhas} falha(s) em ${total}` : `\nTodos os ${total} cenarios passaram`)

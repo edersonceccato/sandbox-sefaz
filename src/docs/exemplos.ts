@@ -21,6 +21,7 @@ const CHAVE_MDFE = chaveDeExemplo('58')
 // Sempre no futuro: data fixa venceria (CIOT recusa viagem passada ou a mais de 30 dias).
 // ponytail: calculada no boot; reinicie o servidor ao menos a cada 6 dias ou o exemplo vence.
 const INICIO_VIAGEM = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+const FIM_VIAGEM = new Date(Date.now() + 12 * 24 * 60 * 60 * 1000).toISOString()
 
 // ── NF-e ──
 export const EXEMPLO_EMITIR_NFE = {
@@ -217,6 +218,7 @@ export const EXEMPLO_EMITIR_CIOT = {
   carga: { origem: 'GUARULHOS/SP', destino: 'VARZEA GRANDE/MT', pesoKg: 15855 },
   frete: { valor: 11400.0, formaPagamento: 'PIX', pisoMinimo: 5000.0 },
   inicioViagem: INICIO_VIAGEM,
+  fimViagem: FIM_VIAGEM,
   distanciaKm: 1345,
 }
 
@@ -224,6 +226,12 @@ export const EXEMPLO_CANCELAR_CIOT = {
   ciot: '000000000000',
   justificativa: 'Cancelamento antes do inicio da viagem',
 }
+
+// Carga lotacao: pesoKg obrigatorio. Na fracionada, sem pesoKg.
+export const EXEMPLO_ENCERRAR_CIOT = { ciot: '000000000000', pesoKg: 15855 }
+
+// So carga fracionada (tipoOperacao 2).
+export const EXEMPLO_RETIFICAR_CIOT = { ciot: '000000000000', valorFrete: 11900.5, pesoKg: 16200 }
 
 // ── Vale-Pedagio ──
 export const EXEMPLO_EMITIR_VP = {

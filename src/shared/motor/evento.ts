@@ -59,7 +59,9 @@ async function executarEvento(opcoes: OpcoesEvento): Promise<RespostaEvento> {
   if (!documento || documento.tipo !== opcoes.tipo) return rejeicaoCancelamento(catalogo[opcoes.codigoNaoEncontrado])
 
   const anteriores = await eventosRepo.listar(documento.id)
-  if (!simulado) {
+  // O sucesso forcado por _simular pula as regras, menos em documento que ja
+  // saiu de AUTORIZADO (cancelado, encerrado): la o evento nao faz sentido.
+  if (!simulado || documento.status !== 'AUTORIZADO') {
     const reprovado = await opcoes.validar?.(documento, anteriores)
     if (reprovado) return rejeicaoCancelamento(reprovado)
   }

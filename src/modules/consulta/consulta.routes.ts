@@ -13,6 +13,7 @@ import { z } from 'zod'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { documentosRepo } from '../../shared/repositorio/documentos.repository'
 import { eventosRepo } from '../../shared/repositorio/eventos.repository'
+import { encerrarCiotVencido } from '../ciot/ciot.service'
 import { NaoEncontrado } from '../../shared/erros/erros-http'
 import { schemaDocumento, schemaEvento, schemaCodigoCatalogo, schemaErro } from '../../shared/schemas/respostas'
 import { Catalogo } from '../../catalogos/tipos'
@@ -95,6 +96,7 @@ XML do evento (se houver), payload original e os documentos vinculados (no caso 
     },
     async (request) => {
       const { chave } = request.params
+      await encerrarCiotVencido(chave) // CIOT fora do prazo ja aparece ENCERRADO
       const documento = await documentosRepo.buscarPorChave(chave)
       if (!documento) throw new NaoEncontrado('Documento nao encontrado na base do sandbox')
       return documento
@@ -117,7 +119,9 @@ XML do evento (se houver), payload original e os documentos vinculados (no caso 
       },
     },
     async (request) => {
-      const documento = await documentosRepo.buscarPorChave(request.params.chave)
+      const { chave } = request.params
+      await encerrarCiotVencido(chave)
+      const documento = await documentosRepo.buscarPorChave(chave)
       if (!documento) throw new NaoEncontrado('Documento nao encontrado na base do sandbox')
       const eventos = await eventosRepo.listar(documento.id)
       return { total: eventos.length, eventos }

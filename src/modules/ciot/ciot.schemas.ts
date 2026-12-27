@@ -37,6 +37,9 @@ export const schemaEmitirCiot = z.object({
     pisoMinimo: z.number().nonnegative().optional(),
   }),
   inicioViagem: z.string().datetime({ offset: true }), // usado no prazo de cancelamento (24h antes)
+  // Termino previsto: dispara o encerramento automatico apos o prazo. Sem ele,
+  // o CIOT fica aberto ate ser encerrado.
+  fimViagem: z.string().datetime({ offset: true }).optional(),
   numero: z.union([z.string(), z.number()]).optional(), // numero do documento/controle
   distanciaKm: z.number().positive().optional(),
   _simular: z.string().optional(),
@@ -49,3 +52,19 @@ export const schemaCancelarCiot = z.object({
   _simular: z.string().optional(),
 })
 export type DadosCancelarCiot = z.infer<typeof schemaCancelarCiot>
+
+export const schemaEncerrarCiot = z.object({
+  ciot: z.string().min(1), // 12 digitos, ou 16 com o codigo verificador
+  // PesoCarga da ANTT: obrigatorio na lotacao (CIOT-239), vedado na fracionada (CIOT-274).
+  pesoKg: z.number().nonnegative().optional(),
+  _simular: z.string().optional(),
+})
+export type DadosEncerrarCiot = z.infer<typeof schemaEncerrarCiot>
+
+export const schemaRetificarCiot = z.object({
+  ciot: z.string().min(1),
+  valorFrete: z.number().nonnegative().max(VALOR_MAXIMO).optional(),
+  pesoKg: z.number().nonnegative().optional(),
+  _simular: z.string().optional(),
+})
+export type DadosRetificarCiot = z.infer<typeof schemaRetificarCiot>

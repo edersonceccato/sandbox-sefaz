@@ -19,6 +19,8 @@ export interface DadosComprovanteCiot {
   veiculoPlaca?: string
   origem?: string
   destino?: string
+  inicioViagem?: string
+  fimViagem?: string
   pesoKg?: number
   valorFrete: number
   formaPagamento?: string
@@ -70,6 +72,7 @@ export function gerarComprovanteCiot(d: DadosComprovanteCiot): Promise<string> {
         widths: ['*', '*', '*'],
         body: [
           [campo('VEICULO (PLACA)', d.veiculoPlaca), campo('ORIGEM', d.origem), campo('DESTINO', d.destino)],
+          [campo('INICIO DA VIAGEM', d.inicioViagem), campo('TERMINO PREVISTO', d.fimViagem, 2), {}],
           [campo('PESO (KG)', d.pesoKg === undefined ? undefined : fmtReal(d.pesoKg)), campo('VALOR DO FRETE', `R$ ${fmtReal(d.valorFrete)}`), campo('FORMA DE PAGAMENTO', d.formaPagamento)],
         ],
       },

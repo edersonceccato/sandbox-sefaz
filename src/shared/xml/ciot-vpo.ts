@@ -54,6 +54,23 @@ export function montarRetornoCiot(d: DadosRetornoCiot): string {
   return JSON.stringify(objeto, null, 2)
 }
 
+// Retorno do encerramento e da retificacao, no leiaute de saida do DCS da ANTT
+// (servicos 05 e 06). 110 e o codigo oficial de sucesso.
+export function montarRetornoEventoCiot(d: { ciotComVerificador: string; campoData: 'DataEncerramento' | 'DataRetificacao'; dataHora: string; protocolo: string }): string {
+  return JSON.stringify(
+    {
+      CodigoIdentificacaoOperacao: d.ciotComVerificador,
+      [d.campoData]: d.dataHora,
+      Protocolo: d.protocolo,
+      Codigo: '110',
+      Mensagem: 'Dados inseridos com sucesso!',
+      _aviso: 'AMBIENTE DE TREINAMENTO - SEM VALOR FISCAL/LEGAL - NAO TRANSMITIDO A ANTT',
+    },
+    null,
+    2,
+  )
+}
+
 export interface DadosRetornoVpo {
   idViagem: number
   valor: number
