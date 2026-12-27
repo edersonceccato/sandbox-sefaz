@@ -417,6 +417,10 @@ export function comprovantesAtivos(eventos: DocumentoEvento[]): DocumentoEvento[
   return eventos.filter((e) => e.tpEvento === ENTREGA && !cancelados.includes(e.protocolo ?? ''))
 }
 
+// Manifestacoes conclusivas do destinatario: vale a ultima registrada.
+export const CONFIRMACAO = '210200'
+export const MANIFESTACOES_CONCLUSIVAS = [CONFIRMACAO, '210220', '210240']
+
 export async function cancelarNfe(dados: DadosCancelarNfe): Promise<RespostaCancelamento> {
   return cancelarNota(dados, 'NFE', ambiente.PRAZO_CANCELAMENTO_NFE_HORAS)
 }
@@ -444,7 +448,9 @@ export async function cancelarNota(dados: DadosCancelarNfe, tipo: PerfilNota['ti
     prazoHoras,
     verificacaoExtra: async (nota) => {
       if (substituicao) return substituicao.validar(nota)
-      if (comprovantesAtivos(await eventosRepo.listar(nota.id)).length) return CATALOGO_NFE[CODIGOS_NFE.COM_COMPROVANTE_ENTREGA]
+      const eventos = await eventosRepo.listar(nota.id)
+      if (eventos.filter((e) => MANIFESTACOES_CONCLUSIVAS.includes(e.tpEvento)).at(-1)?.tpEvento === CONFIRMACAO) return CATALOGO_NFE['221']
+      if (comprovantesAtivos(eventos).length) return CATALOGO_NFE[CODIGOS_NFE.COM_COMPROVANTE_ENTREGA]
       return (await nfeRepo.buscarTransporte(chaveAcesso)) ? CATALOGO_NFE[CODIGOS_NFE.COM_CTE_OU_MDFE] : null
     },
     gerarEventoXml: (nota, protocolo, dhEvento) => {

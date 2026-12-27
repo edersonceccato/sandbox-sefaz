@@ -5,6 +5,7 @@
 //   POST /nfe/carta-correcao               -> evento 110110
 //   POST /nfe/comprovante-entrega          -> evento 110130
 //   POST /nfe/comprovante-entrega/cancelar -> evento 110131
+//   POST /nfe/manifestacao -> manifestacao do destinatario (210200, 210210, 210220, 210240)
 //   POST /nfe/inutilizar -> inutiliza uma faixa de numeracao
 //   GET  /nfe/status     -> status do servico (107, 108, 109)
 //
@@ -21,14 +22,15 @@ import {
   schemaCancelarEntregaNfe,
   schemaConsultaStatusNfe,
   schemaInutilizar,
+  schemaManifestacaoNfe,
   schemaRespostaInutilizacao,
   schemaRespostaStatusNfe,
 } from './nfe.schemas'
-import { registrarCartaCorrecaoNfe, registrarComprovanteEntregaNfe, cancelarComprovanteEntregaNfe, consultarStatusNfe } from './nfe.eventos'
+import { registrarCartaCorrecaoNfe, registrarComprovanteEntregaNfe, cancelarComprovanteEntregaNfe, manifestarNfe, consultarStatusNfe } from './nfe.eventos'
 import { inutilizarNumeracao } from './nfe.inutilizacao'
 import { emitirNfe, cancelarNfe } from './nfe.service'
 import { schemaRespostaEmissao, schemaRespostaCancelamento, schemaRespostaEvento, schemaErro } from '../../shared/schemas/respostas'
-import { EXEMPLO_EMITIR_NFE, EXEMPLO_CANCELAR_NFE, EXEMPLO_CARTA_CORRECAO_NFE, EXEMPLO_COMPROVANTE_ENTREGA_NFE, EXEMPLO_CANCELAR_COMPROVANTE_NFE, EXEMPLO_INUTILIZAR } from '../../docs/exemplos'
+import { EXEMPLO_EMITIR_NFE, EXEMPLO_CANCELAR_NFE, EXEMPLO_CARTA_CORRECAO_NFE, EXEMPLO_COMPROVANTE_ENTREGA_NFE, EXEMPLO_CANCELAR_COMPROVANTE_NFE, EXEMPLO_INUTILIZAR, EXEMPLO_MANIFESTACAO_NFE } from '../../docs/exemplos'
 
 export const rotasNfe: FastifyPluginAsyncZod = async (app) => {
   // Emissao de NF-e
@@ -107,6 +109,7 @@ Registra o evento de cancelamento e guarda o XML \`procEventoNFe\`
 - Chave inexistente **494**, com DV errado **236** ou de outro modelo **618**
 - NF-e com CT-e ou MDF-e nao cancelado -> rejeicao **690**
 - NF-e com comprovante de entrega nao cancelado -> rejeicao **826**
+- NF-e com operacao confirmada pelo destinatario -> rejeicao **221**
         `.trim(),
         body: schemaCancelarNfe,
         exemplo: EXEMPLO_CANCELAR_NFE,
@@ -188,6 +191,34 @@ Informe em \`protocoloEvento\` o protocolo devolvido no registro do comprovante.
       },
     },
     async (request, reply) => reply.status(200).send(await cancelarComprovanteEntregaNfe(request.body)),
+  )
+
+  // Manifestacao do destinatario
+  app.post(
+    '/nfe/manifestacao',
+    {
+      schema: {
+        tags: ['NF-e'],
+        summary: 'Manifestacao do destinatario (eventos 210200, 210210, 210220 e 210240)',
+        description: `
+Quem **recebeu** a NF-e diz a SEFAZ o que houve com a operacao. Em \`tipo\`:
+- \`ciencia\`: sabe que a nota existe, mas ainda nao concluiu. Prazo de **10 dias** da autorizacao
+- \`confirmacao\`, \`desconhecimento\` ou \`naoRealizada\`: manifestacao conclusiva. Prazo de **90 dias**
+
+**Regras**
+- Documento diferente do destinatario da nota -> **575** (vale o CNPJ base); invalido -> **489**/**490**
+- \`naoRealizada\` sem justificativa -> **595**; tamanho errado, ou justificativa em ciencia e confirmacao -> **493**
+- Fora do prazo -> **596**. Segunda ciencia -> **573**; ciencia depois de uma conclusiva -> **655**
+- Cada conclusiva pode ser registrada ate 2 vezes (**594**), e vale a ultima
+- Nota cancelada: ciencia **650**, desconhecimento **651**. Chave de NFC-e -> **450**
+- Com a operacao **confirmada**, o emitente nao consegue mais cancelar a NF-e (**221**)
+        `.trim(),
+        body: schemaManifestacaoNfe,
+        exemplo: EXEMPLO_MANIFESTACAO_NFE,
+        response: { 200: schemaRespostaEvento.describe('Evento registrado (135) ou rejeitado (sucesso=false)'), 400: schemaErro },
+      },
+    },
+    async (request, reply) => reply.status(200).send(await manifestarNfe(request.body)),
   )
 
   // Inutilizacao de numeracao

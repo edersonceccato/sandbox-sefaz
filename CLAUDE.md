@@ -109,6 +109,7 @@ emitente, e alguns códigos do catálogo tinham **significado errado**.
   `itens[].impostos` com `ibsCbs` (1115). Alíquotas e datas do IBS/CBS ficam só em `VIGENCIAS_IBSCBS`.
 - **NFC-e** (`modules/nfce`) reaproveita o fluxo da NF-e por `PerfilNota`; **CT-e OS** em `modules/cteos`;
   CT-e Simplificado em `/cte/simplificado/emitir`.
+- **Manifestação do destinatário** (`manifestarNfe`): confirmação válida impede o emitente de cancelar (**221**).
 - **Inutilização** (`nfe.inutilizacao.ts`, tabela `inutilizacoes`): vale para NF-e e NFC-e; a numeração automática pula a faixa.
 - **NFC-e off-line**: campo `contingencia` (tpEmis 9). É o que o cancelamento por substituição (110112) exige da nota substituta.
 - **CT-e substituto**: exige desacordo no original (**739**); `alteraTomador` troca o tomador (**740/741/742**).
@@ -171,7 +172,7 @@ cada catálogo). Para testar rápido: `npm run dev` e importar a coleção em
 
 - NF-e: ICMS desonerado/monofásico, CRT 4 (MEI), IBS/CBS fora dos CST 000/200/410.
 - EPEC; eventos de pagamento do MDF-e; TAC-Agregado no CIOT;
-  manifestação do destinatário; BP-e e GTV-e.
+  BP-e e GTV-e.
 - IBS/CBS de 2028 em diante (`VIGENCIAS_IBSCBS` em `nfe.impostos.ts` repete 2027) e revisar os
   adiamentos de 2027 em cada documento (NF-e, CT-e e NFS-e têm datas diferentes).
 - Autenticação e isolamento por usuário, se for hospedado para várias pessoas

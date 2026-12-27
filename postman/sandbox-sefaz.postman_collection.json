@@ -2377,6 +2377,93 @@
           }
         },
         {
+          "name": "Manifestacao - ciencia da operacao (135)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveNfeEventos}}\",\n  \"documentoDestinatario\": \"{{cpf}}\",\n  \"tipo\": \"ciencia\"\n}"
+            },
+            "url": "{{baseUrl}}/nfe/manifestacao"
+          }
+        },
+        {
+          "name": "Manifestacao - confirmacao da operacao (135)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 135', () => pm.expect(j.cstat).to.eql('135'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveNfeEventos}}\",\n  \"documentoDestinatario\": \"{{cpf}}\",\n  \"tipo\": \"confirmacao\"\n}"
+            },
+            "url": "{{baseUrl}}/nfe/manifestacao"
+          }
+        },
+        {
+          "name": "Cancelar NF-e confirmada pelo destinatario (REJEICAO 221)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 221', () => pm.expect(j.cstat).to.eql('221'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chaveAcesso\": \"{{chaveNfeEventos}}\",\n  \"justificativa\": \"Cancelamento de teste dentro do prazo legal de 24 horas\"\n}"
+            },
+            "url": "{{baseUrl}}/nfe/cancelar"
+          }
+        },
+        {
           "name": "Listar os eventos da NF-e",
           "request": {
             "method": "GET",

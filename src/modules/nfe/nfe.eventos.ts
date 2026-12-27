@@ -2,6 +2,7 @@
 // Eventos da NF-e e consulta de status do servico.
 //   110110 Carta de Correcao (MOC 7.0 - Visao Geral, item 5.10)
 //   110130 Comprovante de Entrega e 110131, o cancelamento dele (NT 2021.001 v1.01)
+//   210200, 210210, 210220 e 210240 Manifestacao do Destinatario (NT 2020.001; prazos do Ajuste SINIEF 14/26)
 // Fontes: https://www.confaz.fazenda.gov.br/legislacao/arquivo-manuais/moc7-visao-geral.pdf
 //         https://dfe-portal.svrs.rs.gov.br/NFE/Documentos
 // O MOC 7.0 e o Ajuste SINIEF 07/05 (clausula 14a-A) nao fixam prazo para a carta de correcao.
@@ -11,14 +12,16 @@
 import { createHash } from 'node:crypto'
 import { DocumentoEvento } from '@prisma/client'
 import { CATALOGO_NFE, CODIGOS_NFE } from '../../catalogos/nfe'
+import { Codigo } from '../../catalogos/tipos'
 import { DocumentoDoEvento, processarEvento, RespostaEvento } from '../../shared/motor/evento'
 import { AVISO_TREINAMENTO, conferirSucessoSimulado, rejeicaoCancelamento, resolverSimulacao } from '../../shared/motor/motor'
-import { limparDocumento, somenteDigitos } from '../../shared/utils/validadores'
+import { prazoExpirado } from '../../shared/utils/datas'
+import { cnpjValido, cpfValido, limparDocumento, somenteDigitos } from '../../shared/utils/validadores'
 import { codigoUfPorSigla } from '../../shared/utils/uf'
 import { dataHoraSefaz } from '../../shared/xml/base-xml'
-import { detalheCancelamentoEntrega, detalheCartaCorrecao, detalheComprovanteEntrega, montarXmlEventoNfe, montarXmlStatusNfe } from '../../shared/xml/nfe.xml'
-import { CANC_ENTREGA, codigoChaveNaoEncontrada, comprovantesAtivos, ENTREGA } from './nfe.service'
-import { DadosCancelarEntregaNfe, DadosCartaCorrecaoNfe, DadosComprovanteEntregaNfe } from './nfe.schemas'
+import { detalheCancelamentoEntrega, detalheCartaCorrecao, detalheComprovanteEntrega, detalheManifestacao, montarXmlEventoNfe, montarXmlStatusNfe } from '../../shared/xml/nfe.xml'
+import { CANC_ENTREGA, codigoChaveNaoEncontrada, comprovantesAtivos, CONFIRMACAO, ENTREGA, MANIFESTACOES_CONCLUSIVAS } from './nfe.service'
+import { DadosCancelarEntregaNfe, DadosCartaCorrecaoNfe, DadosComprovanteEntregaNfe, DadosManifestacaoNfe } from './nfe.schemas'
 
 const CARTA_CORRECAO = '110110'
 const LIMITE_CARTAS = 20
@@ -33,7 +36,9 @@ interface OpcoesEventoNfe {
   nacional?: boolean // evento recebido pelo Ambiente Nacional (cOrgao 91)
   schemaInvalido?: boolean
   xEvento?: string
-  validar?: (documento: DocumentoDoEvento, anteriores: DocumentoEvento[]) => string | null
+  autor?: string // CNPJ ou CPF; sem ele, o emitente
+  aceitaCancelada?: boolean
+  validar?: (documento: DocumentoDoEvento, anteriores: DocumentoEvento[]) => string | Codigo | null
   detalhe: (chave: string) => string
 }
 
@@ -55,8 +60,8 @@ async function registrarEvento(o: OpcoesEventoNfe): Promise<RespostaEvento> {
     descricao: o.descEvento,
     dados: o.gravar ?? o.dados,
     validar: (documento, anteriores) => {
-      const cstat = documento.status !== 'AUTORIZADO' ? '580' : o.validar?.(documento, anteriores)
-      return cstat ? CATALOGO_NFE[cstat] : null
+      const reprovado = documento.status !== 'AUTORIZADO' && !o.aceitaCancelada ? '580' : o.validar?.(documento, anteriores)
+      return typeof reprovado === 'string' ? CATALOGO_NFE[reprovado] : (reprovado ?? null)
     },
     gerarXml: ({ documento, protocolo, dhEvento, nSeqEvento }) =>
       montarXmlEventoNfe({
@@ -67,7 +72,7 @@ async function registrarEvento(o: OpcoesEventoNfe): Promise<RespostaEvento> {
         detalhe: o.detalhe(chave),
         chave,
         cOrgao: o.nacional ? AMBIENTE_NACIONAL : chave.slice(0, 2),
-        autor: documento.emitenteCnpj ?? '',
+        autor: o.autor ?? documento.emitenteCnpj ?? '',
         dhEvento: dataHoraSefaz(dhEvento),
         protocolo,
         cstat: CODIGOS_NFE.EVENTO_REGISTRADO,
@@ -149,6 +154,51 @@ export function cancelarComprovanteEntregaNfe(dados: DadosCancelarEntregaNfe): P
       return comprovantesAtivos(anteriores).some((e) => e.protocolo === protocolo) ? null : '573'
     },
     detalhe: (chave) => detalheCancelamentoEntrega(chave.slice(0, 2), protocolo),
+  })
+}
+
+const MANIFESTACOES = {
+  confirmacao: [CONFIRMACAO, 'Confirmacao da Operacao'],
+  ciencia: ['210210', 'Ciencia da Operacao'],
+  desconhecimento: ['210220', 'Desconhecimento da Operacao'],
+  naoRealizada: ['210240', 'Operacao nao Realizada'],
+} as const
+
+// Manifestacao do destinatario: ate 2 de cada tipo conclusivo (vale a ultima) e 1 ciencia.
+export function manifestarNfe(dados: DadosManifestacaoNfe): Promise<RespostaEvento> {
+  const { tipo, justificativa } = dados
+  const [tpEvento, descEvento] = MANIFESTACOES[tipo]
+  const autor = limparDocumento(dados.documentoDestinatario)
+  const ciencia = tipo === 'ciencia'
+  const prazoDias = ciencia ? 10 : 90
+  // xJust so existe no schema do desconhecimento (opcional) e da operacao nao realizada.
+  const aceitaJustificativa = tipo === 'desconhecimento' || tipo === 'naoRealizada'
+  // A SEFAZ confere o CNPJ base (8 posicoes) ou o CPF inteiro.
+  const base = (doc: string) => (doc.length === 14 ? doc.slice(0, 8) : doc)
+  return registrarEvento({
+    dados,
+    tpEvento,
+    descEvento,
+    xEvento: `${descEvento} registrada`,
+    codigoModelo: '450',
+    nacional: true,
+    autor,
+    aceitaCancelada: true,
+    schemaInvalido: justificativa !== undefined && (!aceitaJustificativa || foraDoTamanho(justificativa, 15, 255)),
+    validar: (documento, anteriores) => {
+      if (autor.length === 11 ? !cpfValido(autor) : !cnpjValido(autor)) return autor.length === 11 ? '490' : '489'
+      if (base(autor) !== base(documento.destinatarioDoc ?? '')) return '575'
+      if (tipo === 'naoRealizada' && !justificativa) return '595'
+      const repetidos = anteriores.filter((e) => e.tpEvento === tpEvento).length
+      if (ciencia && repetidos) return '573'
+      if (repetidos >= 2) return '594'
+      if (prazoExpirado(documento.emitidoEm, prazoDias * 24)) return { ...CATALOGO_NFE['596'], mensagem: `${CATALOGO_NFE['596'].mensagem} ${prazoDias} dias` }
+      if (documento.status === 'CANCELADO' && ciencia) return '650'
+      if (documento.status === 'CANCELADO' && tipo === 'desconhecimento') return '651'
+      return ciencia && anteriores.some((e) => MANIFESTACOES_CONCLUSIVAS.includes(e.tpEvento)) ? '655' : null
+    },
+    // So falta justificativa na nao realizada quando o sucesso foi forcado via _simular.
+    detalhe: () => detalheManifestacao(justificativa ?? (tipo === 'naoRealizada' ? 'Manifestacao simulada em ambiente de treinamento' : undefined)),
   })
 }
 

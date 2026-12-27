@@ -11,7 +11,7 @@
 
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
-import { EXEMPLO_EMITIR_CTE, EXEMPLO_EMITIR_NFE } from '../src/docs/exemplos'
+import { EXEMPLO_EMITIR_CTE, EXEMPLO_EMITIR_NFE, EXEMPLO_EMITIR_NFE_ST } from '../src/docs/exemplos'
 import { calcularDvModulo11, chaveAcessoValida } from '../src/shared/utils/chave-acesso'
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:3333'
@@ -379,6 +379,43 @@ async function main() {
   await entregar('entrega de nota cancelada', {}, '580')
   const eventos = await (await fetch(`${BASE}/documentos/${alvo}/eventos`)).json()
   conferir('consulta dos eventos da nota', JSON.stringify(eventos).match(/"tpEvento":"110110"/g)?.length === 20, JSON.stringify(eventos).slice(0, 200))
+
+  // ── Manifestacao do destinatario ──
+  const paraCnpj = async () => (await post('/nfe/emitir', { ...EXEMPLO_EMITIR_NFE_ST })).chaveAcesso as string
+  const recebida = await paraCnpj()
+  const manifestar = (nome: string, tipo: string, cstat: string, corpo: Payload = {}) =>
+    esperar(nome, { chaveAcesso: recebida, documentoDestinatario: '11444777000161', tipo, ...corpo }, cstat, '/nfe/manifestacao')
+  const cancelarRecebida = (nome: string, chaveAcesso: string, cstat: string) => esperar(nome, { chaveAcesso, justificativa: 'Cancelamento depois da manifestacao' }, cstat, '/nfe/cancelar')
+  await manifestar('manifestacao com CNPJ invalido', 'ciencia', '489', { documentoDestinatario: '11444777000162' })
+  await manifestar('manifestacao com CPF invalido', 'ciencia', '490', { documentoDestinatario: '52998224726' })
+  await manifestar('manifestacao de quem nao recebeu', 'ciencia', '575', { documentoDestinatario: '11222333000181' })
+  await manifestar('tipo inexistente', 'talvez', '400')
+  await manifestar('manifestacao de NFC-e', 'ciencia', '450', { chaveAcesso: chaveCom(recebida.slice(0, 20) + '65' + recebida.slice(22, 43)) })
+  await manifestar('manifestacao de nota inexistente', 'ciencia', '494', { chaveAcesso: inexistente })
+  const ciencia = await manifestar('evento ciencia da operacao', 'ciencia', '135', { documentoDestinatario: '11444777000242' })
+  conferir('xml  ciencia: autor e cOrgao', ciencia.xml.includes('<cOrgao>91</cOrgao>') && ciencia.xml.includes('<CNPJ>11444777000242</CNPJ>') && ciencia.tpEvento === '210210', ciencia.xml)
+  await manifestar('segunda ciencia', 'ciencia', '573')
+  await manifestar('nao realizada sem justificativa', 'naoRealizada', '595')
+  await manifestar('nao realizada com justificativa curta', 'naoRealizada', '493', { justificativa: 'curta' })
+  await manifestar('confirmacao com justificativa', 'confirmacao', '493', { justificativa: 'Confirmacao nao tem justificativa' })
+  await manifestar('evento confirmacao da operacao', 'confirmacao', '135')
+  await manifestar('ciencia depois da confirmacao', 'ciencia', '573')
+  await cancelarRecebida('cancelar NF-e confirmada', recebida, '221')
+  await manifestar('evento operacao nao realizada', 'naoRealizada', '135', { justificativa: 'Mercadoria recusada no recebimento' })
+  await manifestar('segunda confirmacao', 'confirmacao', '135')
+  await manifestar('terceira confirmacao', 'confirmacao', '594')
+  await cancelarRecebida('cancelar NF-e confirmada de novo', recebida, '221')
+  await manifestar('evento desconhecimento da operacao', 'desconhecimento', '135')
+  await cancelarRecebida('cancelar NF-e desconhecida', recebida, '101')
+  await manifestar('desconhecimento de nota cancelada', 'desconhecimento', '651')
+  await manifestar('confirmacao de nota cancelada', 'confirmacao', '594')
+  const direta = await paraCnpj()
+  await manifestar('confirmacao sem ciencia', 'confirmacao', '135', { chaveAcesso: direta })
+  await manifestar('ciencia depois da conclusiva', 'ciencia', '655', { chaveAcesso: direta })
+  const semManifestar = await paraCnpj()
+  await cancelarRecebida('cancelar NF-e sem manifestacao', semManifestar, '101')
+  await manifestar('ciencia de nota cancelada', 'ciencia', '650', { chaveAcesso: semManifestar })
+  await manifestar('fora do prazo (_simular)', 'ciencia', '596', { _simular: '596' })
 
   // ── Inutilizacao de numeracao ──
   const inicio = Number(String(Date.now()).slice(-7)) * 10 + 1

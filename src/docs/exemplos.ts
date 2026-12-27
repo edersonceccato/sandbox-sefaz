@@ -137,6 +137,9 @@ export const EXEMPLO_COMPROVANTE_ENTREGA_NFE = {
 // POST /nfe/comprovante-entrega/cancelar - protocoloEvento e o protocolo devolvido no registro
 export const EXEMPLO_CANCELAR_COMPROVANTE_NFE = { chaveAcesso: CHAVE_EXEMPLO, protocoloEvento: '135000000000001' }
 
+// POST /nfe/manifestacao - quem recebeu a nota confirma a operacao
+export const EXEMPLO_MANIFESTACAO_NFE = { chaveAcesso: CHAVE_EXEMPLO, documentoDestinatario: CPF, tipo: 'confirmacao' }
+
 // POST /nfce/emitir - consumidor nao identificado, em dinheiro com troco
 export const EXEMPLO_EMITIR_NFCE = {
   emitente: EXEMPLO_EMITIR_NFE.emitente,

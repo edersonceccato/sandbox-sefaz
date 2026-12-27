@@ -97,6 +97,13 @@ export const schemaCancelarEntregaNfe = baseEvento.extend({
 })
 export type DadosCancelarEntregaNfe = z.infer<typeof schemaCancelarEntregaNfe>
 
+export const schemaManifestacaoNfe = baseEvento.extend({
+  documentoDestinatario: z.string().min(11).describe('CNPJ ou CPF do destinatario da nota, autor do evento'),
+  tipo: z.enum(['ciencia', 'confirmacao', 'desconhecimento', 'naoRealizada']).describe('Eventos 210210, 210200, 210220 e 210240'),
+  justificativa: z.string().optional().describe('Obrigatoria em naoRealizada (15 a 255 caracteres), opcional em desconhecimento'),
+})
+export type DadosManifestacaoNfe = z.infer<typeof schemaManifestacaoNfe>
+
 // ── Inutilizacao de numeracao (NF-e e NFC-e) ──
 const numeroNota = z.number().int().min(1).max(999999999)
 export const schemaInutilizar = z.object({

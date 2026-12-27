@@ -341,14 +341,14 @@ export function montarXmlNfe(d: DadosNfeXml): string {
 
 // ── Eventos da NF-e e da NFC-e (procEventoNFe) ──
 export function montarXmlEventoNfe(d: {
-  tpEvento: string // 110110, 110111, 110112, 110130, 110131
+  tpEvento: string // 110110, 110111, 110112, 110130, 110131, 2102xx
   nSeqEvento?: number
   descEvento: string // descricao oficial, sem acento
   xEvento?: string // descricao do evento registrado, no retorno
   detalhe: string // tags do detEvento depois do descEvento
   chave: string
   cOrgao: string // UF da chave ou 91 (Ambiente Nacional)
-  autor: string // CNPJ ou CPF do emitente
+  autor: string // CNPJ ou CPF do emitente (ou do destinatario, na manifestacao)
   dhEvento: string
   protocolo: string
   cstat: string
@@ -424,6 +424,8 @@ export function detalheComprovanteEntrega(d: {
 }
 
 export const detalheCancelamentoEntrega = (cUF: string, nProtEvento: string) => autorEmitente(cUF) + t('nProtEvento', nProtEvento)
+
+export const detalheManifestacao = (justificativa?: string) => t('xJust', texto(justificativa))
 
 export const detalheCancelamentoSubstituicao = (cUF: string, nProt: string, justificativa: string, chaveSubstituta: string) =>
   autorEmitente(cUF) + detalheCancelamento(nProt, justificativa) + t('chNFeRef', chaveSubstituta)
