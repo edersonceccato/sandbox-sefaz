@@ -12,19 +12,12 @@ import { Codigo } from '../../catalogos/tipos'
 import { documentosRepo } from '../../shared/repositorio/documentos.repository'
 import { chaveAcessoValida } from '../../shared/utils/chave-acesso'
 import { ieValida } from '../../shared/utils/inscricao-estadual'
-import { CODIGO_UF } from '../../shared/utils/uf'
+import { CODIGO_UF, DIVISAS } from '../../shared/utils/uf'
 import { cnpjValido, cpfOuCnpjValido, cpfValido, municipioIbgeValido, limparDocumento, somenteDigitos } from '../../shared/utils/validadores'
 import { dataHoraSefaz, dataIso } from '../../shared/xml/base-xml'
 import { mdfesNaoEncerrados, situacaoDasChaves } from './mdfe.repository'
 import { DadosEmitirMdfe } from './mdfe.schemas'
 
-// UFs que fazem divisa (regra 663 - percurso).
-const DIVISAS: Record<string, string> = {
-  AC: 'AM RO', AL: 'BA PE SE', AM: 'AC MT PA RO RR', AP: 'PA', BA: 'AL ES GO MG PE PI SE TO', CE: 'PB PE PI RN', DF: 'GO MG',
-  ES: 'BA MG RJ', GO: 'BA DF MG MS MT TO', MA: 'PA PI TO', MG: 'BA DF ES GO MS RJ SP', MS: 'GO MG MT PR SP', MT: 'AM GO MS PA RO TO',
-  PA: 'AM AP MA MT RR TO', PB: 'CE PE RN', PE: 'AL BA CE PB PI', PI: 'BA CE MA PE TO', PR: 'MS SC SP', RJ: 'ES MG SP', RN: 'CE PB',
-  RO: 'AC AM MT', RR: 'AM PA', RS: 'SC', SC: 'PR RS', SE: 'AL BA', SP: 'MG MS PR RJ', TO: 'BA GO MA MT PA PI',
-}
 // categCombVeic por quantidade de eixos (leiaute do modal rodoviario; 14 = acima de 10 eixos).
 export const CATEGORIA_POR_EIXOS: Record<number, string> = { 2: '02', 3: '04', 4: '06', 5: '07', 6: '08', 7: '10', 8: '11', 9: '12', 10: '13' }
 const CATEGORIAS = [...Object.values(CATEGORIA_POR_EIXOS), '14']

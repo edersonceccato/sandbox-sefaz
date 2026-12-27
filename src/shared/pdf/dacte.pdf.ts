@@ -13,11 +13,11 @@
 import { gerarPdfBase64, campo, layoutCaixa, logoPlaceholder } from './base-pdf'
 import { fmtDoc, fmtCep, fmtChave, fmtReal, enderecoLinha, municipioUf } from './formatar'
 import { qrSvg, codigoBarras } from './codigos-visuais'
-import { DadosCteXml, textoCte, urlQrCodeCte } from '../xml/cte.xml'
+import { DadosCteXml, naturezaCte, textoCte, urlQrCodeCte } from '../xml/cte.xml'
 
-const TIPOS_CTE: Record<string, string> = { '0': 'CT-e Normal', '1': 'CT-e de Complemento de Valores', '2': 'CT-e de Anulacao', '3': 'CT-e Substituto' }
+export const TIPOS_CTE: Record<string, string> = { '0': 'CT-e Normal', '1': 'CT-e de Complemento de Valores', '2': 'CT-e de Anulacao', '3': 'CT-e Substituto', '5': 'CT-e Simplificado', '6': 'Substituicao do CT-e Simplificado' }
 const TIPOS_SERV: Record<string, string> = { '0': 'Normal', '1': 'Subcontratacao', '2': 'Redespacho', '3': 'Redespacho Intermediario', '4': 'Vinculado a Multimodal' }
-const CLASSIFICACAO_ICMS: Record<string, string> = {
+export const CLASSIFICACAO_ICMS: Record<string, string> = {
   '00': '00 - Tributacao normal do ICMS',
   '20': '20 - Tributacao com BC reduzida do ICMS',
   '40': '40 - ICMS isencao',
@@ -30,7 +30,7 @@ const CLASSIFICACAO_ICMS: Record<string, string> = {
 const TIPOS_DOC: Record<string, string> = { NFE: 'NF-e', CTE: 'CT-e', NF: 'NF', OUTROS: 'Outros' }
 
 // "2026-12-27T10:20:30-03:00" -> "27/12/2026 10:20:30"
-const fmtDataHora = (dh: string) => dh.replace(/^(\d{4})-(\d{2})-(\d{2})T(.{8}).*$/, '$3/$2/$1 $4')
+export const fmtDataHora = (dh: string) => dh.replace(/^(\d{4})-(\d{2})-(\d{2})T(.{8}).*$/, '$3/$2/$1 $4')
 
 // Espaco reservado ao cabecalho no topo de cada folha.
 const ALTURA_CABECALHO = 208
@@ -71,6 +71,33 @@ function boxParticipante(titulo: string, p?: DadosCteXml['rem'], width: string |
   }
 }
 
+// Uma linha por entrega (grupo det), com os documentos dela.
+function quadroEntregas(entregas: NonNullable<DadosCteXml['entregas']>, ufIni?: string, ufFim?: string): any {
+  const celula = (text: string, extra = {}) => ({ text, fontSize: 6.5, ...extra })
+  const titulos = ['ITEM', 'INICIO DA PRESTACAO', 'TERMINO DA PRESTACAO', 'NF-E', 'CT-E ANTERIORES', 'VALOR DA PRESTACAO', 'VALOR A RECEBER']
+  return {
+    margin: [0, 2, 0, 0],
+    table: {
+      widths: ['auto', '*', '*', 'auto', 'auto', 'auto', 'auto'],
+      headerRows: 1,
+      dontBreakRows: true,
+      body: [
+        titulos.map((text) => ({ text, bold: true, fontSize: 6 })),
+        ...entregas.map((e, i) => [
+          celula(String(i + 1)),
+          celula(municipioUf(textoCte(e.origem.municipio, 60), ufIni)),
+          celula(municipioUf(textoCte(e.destino.municipio, 60), ufFim)),
+          celula(String(e.nfes?.length ?? 0), { alignment: 'right' }),
+          celula(String(e.ctesAnteriores?.length ?? 0), { alignment: 'right' }),
+          celula(`R$ ${fmtReal(e.valor)}`, { alignment: 'right' }),
+          celula(`R$ ${fmtReal(e.valorReceber)}`, { alignment: 'right' }),
+        ]),
+      ],
+    },
+    layout: layoutCaixa,
+  }
+}
+
 export function gerarDacte(d: DadosCteXml): Promise<string> {
   const chaveFmt = fmtChave(d.chave)
   const qr = qrSvg(urlQrCodeCte(d), 72)
@@ -90,7 +117,7 @@ export function gerarDacte(d: DadosCteXml): Promise<string> {
     return { stack: linhas }
   })
   if (d.chaveReferenciada) {
-    docsOrig.unshift({ stack: [{ text: `CT-e ${d.tpCTe === '3' ? 'SUBSTITUIDO' : 'COMPLEMENTADO'} CHAVE: ${fmtChave(d.chaveReferenciada)}`, fontSize: 6, bold: true }] })
+    docsOrig.unshift({ stack: [{ text: `CT-e ${d.tpCTe === '1' ? 'COMPLEMENTADO' : 'SUBSTITUIDO'} CHAVE: ${fmtChave(d.chaveReferenciada)}`, fontSize: 6, bold: true }] })
   }
   // Duas colunas, linha a linha.
   const linhasDocs: any[][] = []
@@ -174,7 +201,7 @@ export function gerarDacte(d: DadosCteXml): Promise<string> {
                   margin: [0, 2, 0, 0],
                   table: {
                     widths: ['*', 'auto'],
-                    body: [[campo('CFOP - NATUREZA DA OPERACAO', `${d.cfop} - ${textoCte(d.natOp, 60)}`), campo('PROTOCOLO DE AUTORIZACAO DE USO', `${d.protocolo}  ${fmtDataHora(d.dhRecbto)}`)]],
+                    body: [[campo('CFOP - NATUREZA DA OPERACAO', `${d.cfop} - ${naturezaCte(d)}`), campo('PROTOCOLO DE AUTORIZACAO DE USO', `${d.protocolo}  ${fmtDataHora(d.dhRecbto)}`)]],
                   },
                   layout: layoutCaixa,
                 },
@@ -194,12 +221,17 @@ export function gerarDacte(d: DadosCteXml): Promise<string> {
       layout: layoutCaixa,
     },
 
-    // ── Remetente | Destinatario ──
-    { columns: [boxParticipante('REMETENTE', d.rem, MEIA_FOLHA), boxParticipante('DESTINATARIO', d.dest, MEIA_FOLHA)], columnGap: 3 },
-    // ── Expedidor | Recebedor ──
-    { columns: [boxParticipante('EXPEDIDOR', d.exped, MEIA_FOLHA), boxParticipante('RECEBEDOR', d.receb, MEIA_FOLHA)], columnGap: 3, margin: [0, 2, 0, 0] },
+    // ── Remetente | Destinatario e Expedidor | Recebedor (o Simplificado so tem tomador e entregas) ──
+    ...(d.entregas
+      ? []
+      : [
+          { columns: [boxParticipante('REMETENTE', d.rem, MEIA_FOLHA), boxParticipante('DESTINATARIO', d.dest, MEIA_FOLHA)], columnGap: 3 },
+          { columns: [boxParticipante('EXPEDIDOR', d.exped, MEIA_FOLHA), boxParticipante('RECEBEDOR', d.receb, MEIA_FOLHA)], columnGap: 3, margin: [0, 2, 0, 0] },
+        ]),
     // ── Tomador ──
     { margin: [0, 2, 0, 0], ...boxParticipante('TOMADOR DO SERVICO', d.tomador) },
+    // ── Entregas do CT-e Simplificado ──
+    ...(d.entregas ? [quadroEntregas(d.entregas, d.ufIni, d.ufFim)] : []),
 
     // ── Produto predominante / outras caract. / valor total da carga ──
     {

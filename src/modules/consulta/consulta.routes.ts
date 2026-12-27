@@ -27,6 +27,7 @@ import { CATALOGO_VP } from '../../catalogos/valepedagio'
 const CATALOGOS: Record<string, Catalogo> = {
   nfe: CATALOGO_NFE,
   cte: CATALOGO_CTE,
+  cteos: CATALOGO_CTE,
   mdfe: CATALOGO_MDFE,
   nfse: CATALOGO_NFSE,
   ciot: CATALOGO_CIOT,
@@ -170,7 +171,7 @@ E daqui que sai o valor do campo \`_simular\` das rotas de emissao/cancelamento.
           tipo: z
             .preprocess(
               (valor) => (typeof valor === 'string' ? valor.toLowerCase() : valor),
-              z.enum(['nfe', 'cte', 'mdfe', 'nfse', 'ciot', 'vale-pedagio']),
+              z.enum(['nfe', 'cte', 'cteos', 'mdfe', 'nfse', 'ciot', 'vale-pedagio']),
             )
             .describe('Documento cujo catalogo sera listado'),
         }),

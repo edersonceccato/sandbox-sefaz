@@ -180,6 +180,157 @@ async function main() {
   const evento = await (await fetch(`${BASE}/documentos/${paraCancelar.chaveAcesso}/evento`)).text()
   if (!evento.includes(`Id="ID110111${paraCancelar.chaveAcesso}001"`)) { falhas++; console.log('FALHA Id do evento de cancelamento fora do leiaute') }
 
+  // Eventos (MOC CT-e 4.00 - Visao Geral, itens 6.4 a 6.9)
+  const novo = async () => (await post('/cte/emitir', clone())).chaveAcesso as string
+  const cce = (nome: string, chaveAcesso: string, cstat: string, correcao: Payload = {}) =>
+    esperar(nome, { chaveAcesso, correcoes: [{ grupo: 'compl', campo: 'xObs', valor: 'Observacao corrigida', ...correcao }] }, cstat, '/cte/carta-correcao')
+  const corrigido = await novo()
+  const carta = await cce('carta de correcao', corrigido, '135')
+  if (!String(carta.xml).includes('<infCorrecao><grupoAlterado>compl</grupoAlterado>') || carta.nSeqEvento !== 1) { falhas++; console.log('FALHA XML/sequencia da carta de correcao') }
+  const segunda = await cce('segunda carta de correcao', corrigido, '135')
+  if (segunda.nSeqEvento !== 2) { falhas++; console.log('FALHA segunda carta com nSeqEvento', segunda.nSeqEvento) }
+  await cce('CC-e de campo proibido (vTPrest)', corrigido, '681', { grupo: 'vPrest', campo: 'vTPrest', valor: '1.00' })
+  await cce('CC-e de campo proibido em outra caixa', corrigido, '681', { grupo: 'EMIT', campo: 'cnpj', valor: '1' })
+  await cce('CC-e com item 100', corrigido, '522', { item: 100 })
+  await cce('CC-e com valor vazio', corrigido, '630', { valor: '' })
+  await cce('CC-e de CT-e cancelado', paraCancelar.chaveAcesso, '218')
+  await cce('CC-e de CT-e substituido', orig.chaveAcesso, '664')
+  await cce('CC-e de CT-e inexistente', CHAVE_CTE_INEXISTENTE, '217')
+  await cce('CC-e com chave de DV errado', CHAVE_DV_ERRADO, '236')
+  await cancelar('cancelar CT-e com carta de correcao', corrigido, '523')
+  for (let i = 3; i <= 20; i++) await post('/cte/carta-correcao', { chaveAcesso: corrigido, correcoes: [{ grupo: 'compl', campo: 'xObs', valor: 'x' }] })
+  await cce('21a carta de correcao', corrigido, '636')
+
+  const nfesDoExemplo = clone().documentos.filter((d: Payload) => d.tipo === 'NFE').map((d: Payload) => d.chave)
+  const entregue = await novo()
+  const entregar = (nome: string, cstat: string, extra: Payload = {}, chaveAcesso = entregue) =>
+    esperar(nome, { chaveAcesso, recebedor: { nome: 'FULANO DE TESTE', documento: '123456789' }, imagemBase64: 'aW1hZ2Vt', nfes: nfesDoExemplo, ...extra }, cstat, '/cte/comprovante-entrega')
+  await entregar('entrega sem NF-e no servico normal', '865', { nfes: [] })
+  await entregar('entrega de NF-e com chave invalida', '860', { nfes: [CHAVE_DV_ERRADO] })
+  await entregar('entrega com NF-e repetida', '861', { nfes: [...nfesDoExemplo, ...nfesDoExemplo] })
+  const chaveNfe43 = CHAVE_CTE_INEXISTENTE.slice(0, 20) + '55' + CHAVE_CTE_INEXISTENTE.slice(22, 43)
+  await entregar('entrega de NF-e fora do CT-e', '864', { nfes: [chaveNfe43 + calcularDvModulo11(chaveNfe43)] })
+  await entregar('entrega antes da emissao', '872', { dataHoraEntrega: '2020-01-01T10:00:00-03:00' })
+  await entregar('hash no futuro', '873', { dataHoraHash: '2090-01-01T10:00:00-03:00' })
+  await entregar('entrega com protocolo diferente', '222', { protocolo: '999999999999999' })
+  await entregar('hash fora do formato', '630', { hashEntrega: 'abc' })
+  await entregar('entrega sem imagem nem hash', '400', { imagemBase64: undefined })
+  await entregar('entrega de CT-e complementar', '869', {}, (await post('/cte/emitir', com((p) => { p.tpCTe = '1'; p.chaveReferenciada = entregue }))).chaveAcesso)
+  const redespacho = await post('/cte/emitir', com((p) => { p.tpServico = '2'; p.tomador = 'remetente'; p.documentos.push({ tipo: 'CTE', chave: CHAVE_CTE_INEXISTENTE }) }))
+  await entregar('entrega com NF-e em redespacho', '871', {}, redespacho.chaveAcesso)
+  const outraEntrega = await novo()
+  const entrega = await entregar('comprovante de entrega', '135', { latitude: -23.5, longitude: -46.625 }, outraEntrega)
+  await entregar('segundo comprovante de entrega', '870', {}, outraEntrega)
+  await cancelar('cancelar CT-e entregue', outraEntrega, '862')
+  const cancelarEntrega = (nome: string, cstat: string, protocoloEvento: string, chaveAcesso = outraEntrega) =>
+    esperar(nome, { chaveAcesso, protocoloEvento }, cstat, '/cte/comprovante-entrega/cancelar')
+  await cancelarEntrega('cancelar entrega com protocolo inexistente', '866', '999999999999999')
+  await cancelarEntrega('cancelar entrega de outro CT-e', '866', entrega.protocolo, entregue)
+  await cancelarEntrega('cancelar comprovante de entrega', '135', entrega.protocolo)
+  await cancelarEntrega('cancelar comprovante de novo', '866', entrega.protocolo)
+  await entregar('novo comprovante depois do cancelamento', '135', {}, outraEntrega)
+
+  const tomadorExemplo = clone().destinatario.documento
+  const contestado = await novo()
+  const desacordo = (nome: string, cstat: string, extra: Payload = {}) =>
+    esperar(nome, { chaveAcesso: contestado, documentoTomador: tomadorExemplo, observacao: 'Valor cobrado acima do combinado', ...extra }, cstat, '/cte/desacordo')
+  await desacordo('desacordo por quem nao e o tomador', '755', { documentoTomador: '11222333000181' })
+  await desacordo('desacordo com observacao curta', '630', { observacao: 'curta' })
+  await desacordo('desacordo de CT-e substituido', '664', { chaveAcesso: orig.chaveAcesso })
+  const registrado = await desacordo('desacordo', '135')
+  const cancelarDesacordo = (nome: string, cstat: string, protocoloEvento: string) =>
+    esperar(nome, { chaveAcesso: contestado, documentoTomador: tomadorExemplo, protocoloEvento }, cstat, '/cte/desacordo/cancelar')
+  await cancelarDesacordo('cancelar desacordo com protocolo inexistente', '866', '999999999999999')
+  await cancelarDesacordo('cancelar desacordo', '135', registrado.protocolo)
+  await cancelarDesacordo('cancelar desacordo de novo', '866', registrado.protocolo)
+
+  // CT-e Simplificado (NT 2024.002, item 2.3)
+  const hoje = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(2, 7).replace('-', '')
+  const chave = (modelo: string, numero: number, aamm = hoje) => {
+    const c = `35${aamm}11222333000181${modelo}001${String(numero).padStart(9, '0')}112345678`
+    return c + calcularDvModulo11(c)
+  }
+  const { remetente, destinatario } = clone()
+  const simp = (alterar: (p: Payload) => void = () => {}): Payload => {
+    const p: Payload = {
+      emitente: clone().emitente,
+      tomador: remetente,
+      cfop: '6353',
+      rntrc: '12345678',
+      icms: { cst: '00', pICMS: 7 },
+      carga: { valorCarga: 50000, produtoPredominante: 'ELETRONICOS', pesoKg: 1200 },
+      entregas: [
+        { origem: { codMunicipio: '3548500', municipio: 'SANTOS' }, destino: { codMunicipio: '5108402', municipio: 'VARZEA GRANDE' }, valor: 1000.33, componentes: [{ nome: 'FRETE PESO', valor: 1000.33 }], nfes: [chave('55', 1), chave('55', 2)] },
+        { origem: { codMunicipio: '3548500', municipio: 'SANTOS' }, destino: { codMunicipio: '5103403', municipio: 'CUIABA' }, valor: 500.5, valorReceber: 400, nfes: [chave('55', 3)] },
+      ],
+    }
+    alterar(p)
+    return p
+  }
+  const ROTA_SIMP = '/cte/simplificado/emitir'
+  const simplificado = (nome: string, cstat: string, alterar?: (p: Payload) => void) => esperar(`simplificado: ${nome}`, simp(alterar), cstat, ROTA_SIMP)
+  // Troca as NF-e por CT-e anteriores (subcontratacao, com o tomador sendo o emissor deles).
+  const subcontratado = (p: Payload) => {
+    p.tpServico = '1'
+    p.tomador = { ...remetente, documento: '11222333000181' }
+    p.entregas.forEach((e: Payload, i: number) => { delete e.nfes; e.ctesAnteriores = [{ chave: chave('57', 900 + i) }] })
+  }
+  const anterior = (alterar: (c: Payload) => void) => (p: Payload) => { subcontratado(p); alterar(p.entregas[0].ctesAnteriores[0]) }
+  const s1 = await simplificado('duas entregas', '100')
+  for (const trecho of ['<cteSimpProc', '<tpCTe>5</tpCTe>', '<det nItem="2">', '<vTPrest>1500.83</vTPrest><vTRec>1400.33</vTRec><IBSCBSTot>']) {
+    if (!String(s1.xml).includes(trecho)) { falhas++; console.log('FALHA XML do Simplificado sem', trecho) }
+  }
+  await simplificado('subcontratacao', '100', subcontratado)
+  await simplificado('entrega sem NF-e', '941', (p) => delete p.entregas[1].nfes)
+  await simplificado('subcontratacao sem CT-e anterior', '942', (p) => { subcontratado(p); delete p.entregas[1].ctesAnteriores })
+  await simplificado('NF-e e CT-e anterior na mesma entrega', '215', (p) => (p.entregas[0].ctesAnteriores = [{ chave: chave('57', 900) }]))
+  await simplificado('NF-e repetida em outra entrega', '527', (p) => (p.entregas[1].nfes = [p.entregas[0].nfes[0]]))
+  await simplificado('chave de NF-e invalida', '843', (p) => (p.entregas[0].nfes = [CHAVE_DV_ERRADO]))
+  await simplificado('NF-e com mais de 6 meses', '943', (p) => (p.entregas[0].nfes = [chave('55', 1, '2501')]))
+  await simplificado('CT-e anterior repetido', '543', (p) => { subcontratado(p); p.entregas[1].ctesAnteriores = p.entregas[0].ctesAnteriores })
+  await simplificado('CT-e anterior invalido', '844', anterior((c) => (c.chave = CHAVE_DV_ERRADO)))
+  await simplificado('CT-e anterior de outro emissor', '944', (p) => { subcontratado(p); p.tomador = destinatario })
+  await simplificado('CT-e anterior com mais de 6 meses', '945', anterior((c) => (c.chave = chave('57', 1, '2501'))))
+  await simplificado('prestacao parcial sem NF-e', '946', anterior((c) => (c.tpPrest = '2')))
+  await simplificado('prestacao total com NF-e', '947', anterior((c) => (c.nfes = [chave('55', 1)])))
+  await simplificado('NF-e parcial repetida', '948', anterior((c) => { c.tpPrest = '2'; c.nfes = [chave('55', 1), chave('55', 1)] }))
+  await simplificado('NF-e parcial invalida', '949', anterior((c) => { c.tpPrest = '2'; c.nfes = [CHAVE_DV_ERRADO] }))
+  await simplificado('NF-e parcial com mais de 6 meses', '950', anterior((c) => { c.tpPrest = '2'; c.nfes = [chave('55', 1, '2501')] }))
+  await simplificado('CT-e anterior cancelado', '750', (p) => { subcontratado(p); p.tomador = { ...remetente, documento: p.emitente.documento }; p.entregas[0].ctesAnteriores[0].chave = paraCancelar.chaveAcesso })
+  await simplificado('subcontratacao com outro municipio de termino', '832', (p) => { subcontratado(p); p.tomador = { ...remetente, documento: p.emitente.documento }; p.entregas = [{ ...p.entregas[1], ctesAnteriores: [{ chave: entregue }] }] })
+  await simplificado('6932 com inicio na UF do emitente', '954', (p) => (p.cfop = '6932'))
+  await simplificado('entrega em outra UF', '414', (p) => (p.entregas[1].destino = { codMunicipio: '3304557', municipio: 'RIO DE JANEIRO' }))
+  await simplificado('CNPJ do tomador invalido', '444', (p) => (p.tomador = { ...remetente, documento: cnpjInvalido }))
+  await simplificado('valor a receber maior', '531', (p) => (p.entregas[0].valorReceber = 5000))
+  await simplificado('RNTRC invalido', '580', (p) => (p.rntrc = '1'))
+  await simplificado('sem entregas', '400', (p) => (p.entregas = []))
+  const substituir = (chaveReferenciada: string, alterar: (p: Payload) => void = () => {}) => (p: Payload) => { p.tpCTe = '6'; p.chaveReferenciada = chaveReferenciada; alterar(p) }
+  await simplificado('substituicao sem desacordo', '739', substituir(s1.chaveAcesso))
+  await esperar('desacordo do Simplificado', { chaveAcesso: s1.chaveAcesso, documentoTomador: remetente.documento, observacao: 'Valor cobrado acima do combinado' }, '135', '/cte/desacordo')
+  await simplificado('substituicao de CT-e inexistente', '568', substituir(CHAVE_CTE_INEXISTENTE))
+  await simplificado('substituicao de CT-e comum', '955', substituir(entregue))
+  await simplificado('substituicao com outras NF-e', '734', substituir(s1.chaveAcesso, (p) => p.entregas[0].nfes.pop()))
+  await simplificado('substituicao com outro papel do tomador', '738', substituir(s1.chaveAcesso, (p) => (p.papelTomador = 'destinatario')))
+  await simplificado('alteracao de tomador sem alterar', '742', substituir(s1.chaveAcesso, (p) => (p.alteraTomador = true)))
+  const s2 = await simplificado('substituicao', '100', substituir(s1.chaveAcesso, (p) => { p.alteraTomador = true; p.tomador = destinatario }))
+  await simplificado('substituido duas vezes', '570', substituir(s1.chaveAcesso))
+  await cancelar('cancelar Simplificado substituido', s1.chaveAcesso, '576')
+  await cancelar('cancelar a substituicao', s2.chaveAcesso, '574')
+  await esperar('CT-e comum substituindo Simplificado', com((p) => { p.tpCTe = '3'; p.chaveReferenciada = s2.chaveAcesso }), '571')
+  const s3 = await simplificado('para cancelar', '100')
+  await esperar('entrega do Simplificado', { chaveAcesso: s3.chaveAcesso, recebedor: { nome: 'FULANO DE TESTE', documento: '123' }, imagemBase64: 'aW1n', nfes: [chave('55', 3)] }, '135', '/cte/comprovante-entrega')
+  await cancelar('cancelar Simplificado entregue', s3.chaveAcesso, '862')
+  await cancelar('cancelar Simplificado', (await post(ROTA_SIMP, simp())).chaveAcesso, '101')
+
+  // Status do servico (MOC, item 4.6)
+  for (const [consulta, cstat] of [['', '107'], ['?_simular=108', '108'], ['?_simular=109&uf=MT', '109'], ['?uf=XX', '400']]) {
+    const r = await fetch(`${BASE}/cte/status${consulta}`)
+    const corpo = (await r.json()) as Payload
+    const obtido = r.status === 200 ? corpo.cstat : String(r.status)
+    if (obtido !== cstat) falhas++
+    console.log(`${obtido === cstat ? 'OK   ' : 'FALHA'} ${cstat.padEnd(4)} status do servico ${consulta}`)
+  }
+
   // CT-e em MDF-e autorizado (528), liberado ao encerrar ou cancelar o MDF-e
   for (const acao of ['encerrar', 'cancelar']) {
     const cte = await esperar(`CT-e para MDF-e (${acao})`, clone(), '100')

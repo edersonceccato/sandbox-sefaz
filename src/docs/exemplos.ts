@@ -11,12 +11,13 @@ import { calcularDvModulo11 } from '../shared/utils/chave-acesso'
 const CNPJ = '11222333000181'
 const CPF = '52998224725'
 // Chaves do mes corrente: a SEFAZ recusa documento antigo demais.
-const chaveDeExemplo = (modelo: string) => {
-  const base = `35${dataIso(new Date()).slice(2, 7).replace('-', '')}${CNPJ}${modelo}001000000321100006904`
+const chaveDeExemplo = (modelo: string, numero = 321) => {
+  const base = `35${dataIso(new Date()).slice(2, 7).replace('-', '')}${CNPJ}${modelo}001${String(numero).padStart(9, '0')}100006904`
   return base + calcularDvModulo11(base)
 }
 const CHAVE_EXEMPLO = chaveDeExemplo('55')
 const CHAVE_CTE = chaveDeExemplo('57')
+const CHAVE_CTEOS = chaveDeExemplo('67')
 const CHAVE_MDFE = chaveDeExemplo('58')
 // Sempre no futuro: data fixa venceria (CIOT recusa viagem passada ou a mais de 30 dias).
 // ponytail: calculada no boot; reinicie o servidor ao menos a cada 6 dias ou o exemplo vence.
@@ -122,6 +123,109 @@ export const EXEMPLO_CANCELAR_CTE = {
   chaveAcesso: CHAVE_CTE,
   justificativa: 'Cancelamento de teste do conhecimento de transporte eletronico',
 }
+
+// POST /cte/carta-correcao (modelos 57 e 67)
+export const EXEMPLO_CARTA_CORRECAO_CTE = {
+  chaveAcesso: CHAVE_CTE,
+  correcoes: [{ grupo: 'compl', campo: 'xObs', valor: 'ENTREGAR SOMENTE EM HORARIO COMERCIAL' }],
+}
+
+// POST /cte/comprovante-entrega
+export const EXEMPLO_COMPROVANTE_ENTREGA_CTE = {
+  chaveAcesso: CHAVE_CTE,
+  recebedor: { nome: 'RECEBEDOR DE TREINAMENTO', documento: '123456789' },
+  imagemBase64: 'aW1hZ2VtIGRvIGNvbXByb3ZhbnRl',
+  latitude: -15.6467,
+  longitude: -56.1325,
+  nfes: EXEMPLO_EMITIR_CTE.documentos.map((d) => d.chave), // as NF-e do CT-e entregue
+}
+
+// POST /cte/comprovante-entrega/cancelar
+export const EXEMPLO_CANCELAR_COMPROVANTE_CTE = { chaveAcesso: CHAVE_CTE, protocoloEvento: '135000000000001' } // protocolo devolvido no comprovante
+
+// POST /cte/desacordo (modelos 57 e 67). No EXEMPLO_EMITIR_CTE o tomador e o destinatario.
+export const EXEMPLO_DESACORDO_CTE = {
+  chaveAcesso: CHAVE_CTE,
+  documentoTomador: EXEMPLO_EMITIR_CTE.destinatario.documento,
+  observacao: 'Valor do frete diferente do combinado',
+}
+
+// POST /cte/desacordo/cancelar
+export const EXEMPLO_CANCELAR_DESACORDO_CTE = { chaveAcesso: CHAVE_CTE, documentoTomador: EXEMPLO_EMITIR_CTE.destinatario.documento, protocoloEvento: '135000000000002' }
+
+// POST /cte/simplificado/emitir
+export const EXEMPLO_EMITIR_CTE_SIMPLIFICADO = {
+  emitente: EXEMPLO_EMITIR_CTE.emitente,
+  tomador: EXEMPLO_EMITIR_CTE.remetente,
+  cfop: '6353',
+  rntrc: '12345678',
+  icms: { cst: '00', pICMS: 7 },
+  carga: { valorCarga: 50000, produtoPredominante: 'ELETRONICOS', pesoKg: 1200 },
+  entregas: [
+    {
+      origem: { codMunicipio: '3548500', municipio: 'SANTOS' },
+      destino: { codMunicipio: '5108402', municipio: 'VARZEA GRANDE' },
+      valor: 1000,
+      componentes: [{ nome: 'FRETE PESO', valor: 1000 }],
+      nfes: [chaveDeExemplo('55', 1), chaveDeExemplo('55', 2)],
+    },
+    {
+      origem: { codMunicipio: '3548500', municipio: 'SANTOS' },
+      destino: { codMunicipio: '5103403', municipio: 'CUIABA' },
+      valor: 500,
+      componentes: [{ nome: 'FRETE PESO', valor: 500 }],
+      nfes: [chaveDeExemplo('55', 3)],
+    },
+  ],
+}
+
+// POST /cteos/emitir - transporte de pessoas (fretamento continuo, que nao exige data da viagem)
+export const EXEMPLO_EMITIR_CTEOS_PESSOAS = {
+  emitente: EXEMPLO_EMITIR_CTE.emitente,
+  tomador: EXEMPLO_EMITIR_CTE.remetente,
+  tpServico: '6',
+  cfop: '6357',
+  inicioPrestacao: { codMunicipio: '3548500', municipio: 'SANTOS', uf: 'SP' },
+  terminoPrestacao: { codMunicipio: '4106902', municipio: 'CURITIBA', uf: 'PR' },
+  servico: { descricao: 'FRETAMENTO DE PASSAGEIROS', quantidade: 40 },
+  valorTotal: 3500,
+  componentes: [{ nome: 'FRETAMENTO', valor: 3500 }],
+  icms: { cst: '00', pICMS: 12 },
+  tributosFederais: { inss: 385 },
+  modal: { taf: '123456789012', veiculo: { placa: 'ABC1D23', renavam: '12345678901', uf: 'SP' }, fretamento: { tipo: '2' } },
+  seguros: [{ responsavel: '4', seguradora: 'SEGURADORA EXEMPLO', apolice: '123' }],
+}
+
+// POST /cteos/emitir - transporte de valores
+export const EXEMPLO_EMITIR_CTEOS_VALORES = {
+  emitente: EXEMPLO_EMITIR_CTE.emitente,
+  tomador: EXEMPLO_EMITIR_CTE.remetente,
+  tpServico: '7',
+  cfop: '5359',
+  inicioPrestacao: { codMunicipio: '3548500', municipio: 'SANTOS', uf: 'SP' },
+  terminoPrestacao: { codMunicipio: '3550308', municipio: 'SAO PAULO', uf: 'SP' },
+  servico: { descricao: 'TRANSPORTE DE VALORES' },
+  valorTotal: 800,
+  icms: { cst: '40' },
+  gtves: [{ chave: chaveDeExemplo('64', 1), componentes: [{ tipo: '1', valor: 500 }, { tipo: '6', nome: 'ESCOLTA', valor: 300 }] }],
+}
+
+// POST /cteos/emitir - excesso de bagagem
+export const EXEMPLO_EMITIR_CTEOS_BAGAGEM = {
+  emitente: EXEMPLO_EMITIR_CTE.emitente,
+  tpServico: '8',
+  cfop: '6357',
+  inicioPrestacao: { codMunicipio: '3548500', municipio: 'SANTOS', uf: 'SP' },
+  terminoPrestacao: { codMunicipio: '4106902', municipio: 'CURITIBA', uf: 'PR' },
+  servico: { descricao: 'EXCESSO DE BAGAGEM', quantidade: 2 },
+  valorTotal: 90,
+  icms: { cst: '00', pICMS: 12 },
+  modal: { taf: '123456789012' },
+  documentosReferenciados: [{ chaveBpe: chaveDeExemplo('63', 1) }],
+}
+
+// POST /cteos/cancelar
+export const EXEMPLO_CANCELAR_CTEOS = { chaveAcesso: CHAVE_CTEOS, justificativa: 'Cancelamento de teste do CT-e para outros servicos' }
 
 // ── MDF-e ──
 export const EXEMPLO_EMITIR_MDFE = {
