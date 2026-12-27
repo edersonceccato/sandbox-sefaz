@@ -2,6 +2,7 @@
 // Consultas ao banco especificas da NF-e.
 // ─────────────────────────────────────────────
 
+import { Prisma } from '@prisma/client'
 import { prisma } from '../../database/prisma'
 
 export const nfeRepo = {
@@ -19,5 +20,21 @@ export const nfeRepo = {
       },
       select: { id: true },
     })
+  },
+
+  gravarInutilizacao(dados: Prisma.InutilizacaoCreateInput) {
+    return prisma.inutilizacao.create({ data: dados })
+  },
+
+  // Faixa inutilizada que tem algum numero em comum com a informada (a identica primeiro).
+  async buscarInutilizacao(modelo: string, cnpj: string, serie: string, inicial: number, final = inicial) {
+    const faixas = await prisma.inutilizacao.findMany({ where: { modelo, cnpj, serie, numeroInicial: { lte: final }, numeroFinal: { gte: inicial } } })
+    return faixas.find((f) => f.numeroInicial === inicial && f.numeroFinal === final) ?? faixas[0]
+  },
+
+  // Nota (mesmo cancelada) que ja usou algum numero da faixa, de no maximo 10.000 numeros.
+  buscarNotaNaFaixa(tipo: string, emitenteCnpj: string, serie: string, inicial: number, final: number) {
+    const numeros = Array.from({ length: final - inicial + 1 }, (_, i) => String(inicial + i))
+    return prisma.documento.findFirst({ where: { tipo, emitenteCnpj, serie, numero: { in: numeros } }, select: { id: true } })
   },
 }

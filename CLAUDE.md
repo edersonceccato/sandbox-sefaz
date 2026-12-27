@@ -109,6 +109,7 @@ emitente, e alguns códigos do catálogo tinham **significado errado**.
   `itens[].impostos` com `ibsCbs` (1115). Alíquotas e datas do IBS/CBS ficam só em `VIGENCIAS_IBSCBS`.
 - **NFC-e** (`modules/nfce`) reaproveita o fluxo da NF-e por `PerfilNota`; **CT-e OS** em `modules/cteos`;
   CT-e Simplificado em `/cte/simplificado/emitir`.
+- **Inutilização** (`nfe.inutilizacao.ts`, tabela `inutilizacoes`): vale para NF-e e NFC-e; a numeração automática pula a faixa.
 - **NFC-e off-line**: campo `contingencia` (tpEmis 9). É o que o cancelamento por substituição (110112) exige da nota substituta.
 - **CT-e substituto**: exige desacordo no original (**739**); `alteraTomador` troca o tomador (**740/741/742**).
 - **Piso mínimo**: `ciot.piso.ts` calcula pela tabela da ANTT; `src/catalogos/piso-minimo.ts` é gerado, trocar a cada portaria.

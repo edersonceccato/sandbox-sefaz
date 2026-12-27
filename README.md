@@ -252,6 +252,7 @@ NFS-e, o número do CIOT ou o código do Vale-Pedágio — todos retornados no c
 | GET | `/nfe/status?uf=SP` | Status do serviço (107; 108 e 109 com `_simular`) |
 | POST | `/nfce/emitir` | Emite NFC-e |
 | POST | `/nfce/cancelar` | Cancela NFC-e (30 minutos) |
+| POST | `/nfe/inutilizar` · `/nfce/inutilizar` | Inutiliza uma faixa de numeração (102); depois, emitir com o número dá **206** |
 | POST | `/nfce/cancelar-substituicao` | Cancela por substituição (110112, 7 dias) a NFC-e trocada por outra emitida em contingência |
 | GET | `/nfce/status?uf=SP` | Status do serviço |
 | POST | `/cte/emitir` | Emite CT-e (todos os tpCTe/tpServico) |

@@ -428,6 +428,37 @@ export const detalheCancelamentoEntrega = (cUF: string, nProtEvento: string) => 
 export const detalheCancelamentoSubstituicao = (cUF: string, nProt: string, justificativa: string, chaveSubstituta: string) =>
   autorEmitente(cUF) + detalheCancelamento(nProt, justificativa) + t('chNFeRef', chaveSubstituta)
 
+// ── Inutilizacao de numeracao (ProcInutNFe) ──
+export function montarXmlInutilizacao(d: {
+  cUF: string
+  ano: number
+  cnpj: string
+  modelo: string
+  serie: string
+  numeroInicial: number
+  numeroFinal: number
+  justificativa: string
+  protocolo: string
+  dhRecbto: string
+  cstat: string
+  xMotivo: string
+}): string {
+  const ano = String(d.ano).padStart(2, '0')
+  const nNF = (n: number) => String(n).padStart(9, '0')
+  const faixa = t('ano', ano) + t('CNPJ', d.cnpj) + t('mod', d.modelo) + t('serie', d.serie) + t('nNFIni', d.numeroInicial) + t('nNFFin', d.numeroFinal)
+  const pedido = bloco(
+    'infInut',
+    t('tpAmb', '2') + t('xServ', 'INUTILIZAR') + t('cUF', d.cUF) + faixa + t('xJust', texto(d.justificativa)),
+    `Id="ID${d.cUF}${ano}${d.cnpj}${d.modelo}${d.serie.padStart(3, '0')}${nNF(d.numeroInicial)}${nNF(d.numeroFinal)}"`,
+  )
+  const retorno = bloco(
+    'infInut',
+    t('tpAmb', '2') + t('verAplic', 'SANDBOX-TREINAMENTO') + t('cStat', d.cstat) + t('xMotivo', d.xMotivo) + t('cUF', d.cUF) + faixa + t('dhRecbto', d.dhRecbto) + t('nProt', d.protocolo),
+  )
+  const proc = bloco('ProcInutNFe', bloco('inutNFe', pedido, 'versao="4.00"') + bloco('retInutNFe', retorno, 'versao="4.00"'), 'versao="4.00" xmlns="http://www.portalfiscal.inf.br/nfe"')
+  return `${CABECALHO_XML}\n${AVISO_XML}\n${proc}`
+}
+
 // ── Retorno da consulta de status do servico (NFeStatusServico4) ──
 export function montarXmlStatusNfe(d: { cstat: string; xMotivo: string; cUF: string; dhRecbto: string }): string {
   const retorno =

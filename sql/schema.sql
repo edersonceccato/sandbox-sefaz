@@ -73,3 +73,20 @@ CREATE TABLE IF NOT EXISTS documentos_eventos (
     "criadoEm"    TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE ("documentoId", "tpEvento", sequencia)
 );
+
+-- Faixas de numeracao inutilizadas da NF-e (55) e da NFC-e (65).
+CREATE TABLE IF NOT EXISTS inutilizacoes (
+    id              TEXT PRIMARY KEY,
+    modelo          TEXT NOT NULL,        -- 55 | 65
+    cnpj            TEXT NOT NULL,
+    serie           TEXT NOT NULL,
+    "numeroInicial" INTEGER NOT NULL,
+    "numeroFinal"   INTEGER NOT NULL,
+    ano             INTEGER NOT NULL,     -- 2 digitos
+    justificativa   TEXT NOT NULL,
+    protocolo       TEXT NOT NULL,
+    xml             TEXT NOT NULL,        -- ProcInutNFe
+    "criadoEm"      TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_inutilizacoes_faixa ON inutilizacoes (modelo, cnpj, serie);

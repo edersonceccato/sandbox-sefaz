@@ -163,6 +163,16 @@ export const EXEMPLO_EMITIR_NFCE_CARTAO = {
 // POST /nfce/cancelar - ate 30 minutos depois da autorizacao
 export const EXEMPLO_CANCELAR_NFCE = { chaveAcesso: chaveDeExemplo('65'), justificativa: 'Cliente desistiu da compra' }
 
+// POST /nfe/inutilizar e /nfce/inutilizar - faixa pulada na sequencia
+export const EXEMPLO_INUTILIZAR = {
+  cnpj: CNPJ,
+  uf: 'SP',
+  serie: 900,
+  numeroInicial: 101,
+  numeroFinal: 110,
+  justificativa: 'Falha no sistema pulou a sequencia de numeros',
+}
+
 // POST /nfce/emitir - em contingencia off-line, com a SEFAZ fora do ar
 export const EXEMPLO_EMITIR_NFCE_CONTINGENCIA = {
   ...EXEMPLO_EMITIR_NFCE,

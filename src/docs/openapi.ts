@@ -30,7 +30,7 @@ declare module 'fastify' {
 export const TAGS = [
   { name: 'Sandbox', description: 'Status do servico e informacoes gerais do ambiente de treinamento' },
   { name: 'NF-e', description: 'Nota Fiscal Eletronica (modelo 55) - emissao, cancelamento (prazo 24h), carta de correcao, comprovante de entrega e status do servico' },
-  { name: 'NFC-e', description: 'Nota Fiscal de Consumidor Eletronica (modelo 65) - emissao, contingencia off-line, cancelamento (30 minutos), cancelamento por substituicao (7 dias) e status do servico' },
+  { name: 'NFC-e', description: 'Nota Fiscal de Consumidor Eletronica (modelo 65) - emissao, inutilizacao, contingencia off-line, cancelamento (30 minutos), cancelamento por substituicao (7 dias) e status do servico' },
   { name: 'CT-e', description: 'Conhecimento de Transporte Eletronico (modelo 57) - emissao, CT-e Simplificado, cancelamento (prazo 7 dias, bloqueado por MDF-e ativo), carta de correcao, comprovante de entrega, desacordo e status do servico' },
   { name: 'CT-e OS', description: 'Conhecimento de Transporte Eletronico para Outros Servicos (modelo 67) - transporte de pessoas, de valores e excesso de bagagem' },
   { name: 'MDF-e', description: 'Manifesto Eletronico de Documentos Fiscais (modelo 58) - emissao, encerramento (evento 132), cancelamento (prazo 24h), inclusao de condutor e de NF-e, nao encerrados e status do servico' },

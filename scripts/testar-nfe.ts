@@ -380,6 +380,33 @@ async function main() {
   const eventos = await (await fetch(`${BASE}/documentos/${alvo}/eventos`)).json()
   conferir('consulta dos eventos da nota', JSON.stringify(eventos).match(/"tpEvento":"110110"/g)?.length === 20, JSON.stringify(eventos).slice(0, 200))
 
+  // ── Inutilizacao de numeracao ──
+  const inicio = Number(String(Date.now()).slice(-7)) * 10 + 1
+  const SERIE_INUT = 7
+  const inutilizar = (nome: string, corpo: Payload, cstat: string) =>
+    esperar(nome, { cnpj: EXEMPLO_EMITIR_NFE.emitente.documento, uf: 'SP', serie: SERIE_INUT, numeroInicial: inicio + 1, numeroFinal: inicio + 5, justificativa: 'Falha no sistema pulou a sequencia', ...corpo }, cstat, '/nfe/inutilizar')
+  const naSerie = (numero?: number) => com((p) => { p.serie = SERIE_INUT; if (numero) p.numero = numero })
+  await esperar('nota antes da faixa', naSerie(inicio), '100')
+  await inutilizar('CNPJ invalido', { cnpj: '11222333000182' }, '207')
+  await inutilizar('justificativa curta', { justificativa: 'curta' }, '215')
+  await inutilizar('serie de pessoa fisica', { serie: 920 }, '266')
+  await inutilizar('ano futuro', { ano: 99 }, '453')
+  await inutilizar('ano 2005', { ano: 5 }, '454')
+  await inutilizar('faixa invertida', { numeroInicial: inicio + 5, numeroFinal: inicio + 1 }, '224')
+  await inutilizar('10.001 numeros', { numeroFinal: inicio + 10001 }, '201')
+  await inutilizar('numero ja emitido na faixa', { numeroInicial: inicio }, '241')
+  await inutilizar('UF inexistente', { uf: 'ZZ' }, '400')
+  await inutilizar('_simular 563', { _simular: '563' }, '563')
+  const inutilizada = await inutilizar('inutilizacao', {}, '102')
+  const nove = (n: number) => String(n).padStart(9, '0')
+  conferir('xml  ProcInutNFe', new RegExp(`Id="ID35\\d{2}1122233300018155007${nove(inicio + 1)}${nove(inicio + 5)}"`).test(inutilizada.xml) && tag(inutilizada.xml, 'nProt') === inutilizada.protocolo, inutilizada.xml)
+  await inutilizar('mesma faixa de novo', {}, '563')
+  await inutilizar('faixa que cruza com outra', { numeroInicial: inicio + 5, numeroFinal: inicio + 9 }, '256')
+  await esperar('numero inutilizado', naSerie(inicio + 3), '206')
+  const pulou = await esperar('numeracao automatica pula a faixa', naSerie(), '100')
+  conferir('xml  nNF depois da faixa', tag(pulou.xml, 'nNF') === String(inicio + 6), tag(pulou.xml, 'nNF'))
+  await inutilizar('10.000 numeros', { numeroInicial: inicio + 7, numeroFinal: inicio + 10006 }, '102')
+
   // ── Status do servico ──
   const status = async (consulta: string) => (await fetch(`${BASE}/nfe/status${consulta}`)).json() as Promise<Payload>
   const emOperacao = await status('')

@@ -97,6 +97,28 @@ export const schemaCancelarEntregaNfe = baseEvento.extend({
 })
 export type DadosCancelarEntregaNfe = z.infer<typeof schemaCancelarEntregaNfe>
 
+// ── Inutilizacao de numeracao (NF-e e NFC-e) ──
+const numeroNota = z.number().int().min(1).max(999999999)
+export const schemaInutilizar = z.object({
+  cnpj: z.string().min(14).describe('CNPJ do emitente'),
+  uf: z.string().toUpperCase().refine((uf) => CODIGO_UF[uf], 'UF inexistente'),
+  ano: z.number().int().min(0).max(99).optional().describe('Ano da numeracao, com 2 digitos. Se omitido, o ano atual'),
+  serie: z.union([z.string().regex(/^\d{1,3}$/), z.number().int().min(0).max(999)]).default('1'),
+  numeroInicial: numeroNota,
+  numeroFinal: numeroNota.describe('Igual ao inicial para inutilizar um numero so'),
+  justificativa: z.string().describe('De 15 a 255 caracteres'),
+  _simular: z.union([z.string(), z.number()]).optional(),
+})
+export type DadosInutilizar = z.infer<typeof schemaInutilizar>
+export const schemaRespostaInutilizacao = z.object({
+  sucesso: z.boolean(),
+  cstat: z.string().describe('102 = Inutilizacao de numero homologado'),
+  mensagem: z.string(),
+  protocolo: z.string().optional(),
+  xml: z.string().optional().describe('ProcInutNFe no leiaute oficial'),
+  aviso: z.string(),
+})
+
 // ── Status do servico ──
 export const schemaConsultaStatusNfe = z.object({
   uf: z.string().toUpperCase().refine((uf) => CODIGO_UF[uf], 'UF inexistente').default('SP').describe('UF consultada'),

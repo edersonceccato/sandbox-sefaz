@@ -18,7 +18,7 @@ import { processarCancelamento } from '../../shared/motor/cancelamento'
 import { cnpjValido, cpfValido, municipioIbgeValido, limparDocumento, somenteDigitos } from '../../shared/utils/validadores'
 import { ieValida } from '../../shared/utils/inscricao-estadual'
 import { chaveAcessoValida, gerarChaveComPartes, gerarProtocolo } from '../../shared/utils/chave-acesso'
-import { resolverNumeroDocumento } from '../../shared/repositorio/contadores.repository'
+import { contadoresRepo, resolverNumeroDocumento } from '../../shared/repositorio/contadores.repository'
 import { CODIGO_UF, codigoUfPorSigla } from '../../shared/utils/uf'
 import { dataHoraSefaz, dataIso } from '../../shared/xml/base-xml'
 import { montarXmlNfe, montarXmlEventoNfe, detalheCancelamento, detalheCancelamentoSubstituicao, indIEDest, DadosNfeXml, ItemNfe, PagamentoXml } from '../../shared/xml/nfe.xml'
@@ -305,6 +305,7 @@ async function validarNota(dados: DadosNota, perfil: PerfilNota): Promise<Codigo
   if (dados.numero) {
     const existente = await documentosRepo.buscarPorNumero(tipo, limparDocumento(dados.emitente.documento), String(Number(dados.serie)), String(Number(dados.numero)))
     if (existente) return CATALOGO_NFE[existente.status === 'CANCELADO' ? '218' : '204']
+    if (await nfeRepo.buscarInutilizacao(modelo, limparDocumento(dados.emitente.documento), String(Number(dados.serie)), Number(dados.numero))) return CATALOGO_NFE['206']
   }
   return null
 }
@@ -326,7 +327,13 @@ async function processarNota(dados: DadosNota, perfil: PerfilNota): Promise<Resp
       const cUF = codigoUfPorSigla(dados.emitente.endereco?.uf)
       const emitDoc = limparDocumento(dados.emitente.documento)
       const serie = String(Number(dados.serie))
-      const numero = await resolverNumeroDocumento(`${tipo}|${serie}|${emitDoc}`, dados.numero)
+      const sequencia = `${tipo}|${serie}|${emitDoc}`
+      let numero = await resolverNumeroDocumento(sequencia, dados.numero)
+      // A numeracao automatica pula as faixas inutilizadas.
+      for (let faixa; !dados.numero && (faixa = await nfeRepo.buscarInutilizacao(modelo, emitDoc, serie, Number(numero))); ) {
+        await contadoresRepo.garantirMinimo(sequencia, faixa.numeroFinal)
+        numero = await resolverNumeroDocumento(sequencia)
+      }
       if (numero.length > 9) throw new BadRequest(`Numeracao da serie ${serie} esgotada (999999999): use outra serie`)
       const { chave, cDV, cCod } = gerarChaveComPartes({ cUF, cnpj: emitDoc, modelo, serie, numero, tpEmis: dados.contingencia ? 9 : 1 })
       const protocolo = gerarProtocolo()

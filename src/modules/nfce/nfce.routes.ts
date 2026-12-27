@@ -3,16 +3,18 @@
 //   POST /nfce/emitir     -> emite (autoriza ou rejeita com cStat real)
 //   POST /nfce/cancelar   -> cancela (prazo de 30 minutos)
 //   POST /nfce/cancelar-substituicao -> cancela a nota trocada por outra emitida em contingencia
+//   POST /nfce/inutilizar -> inutiliza uma faixa de numeracao
 //   GET  /nfce/status     -> status do servico (107, 108, 109)
 // ─────────────────────────────────────────────
 
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { schemaErro, schemaRespostaCancelamento, schemaRespostaEmissao } from '../../shared/schemas/respostas'
-import { schemaCancelarNfe, schemaConsultaStatusNfe, schemaRespostaStatusNfe } from '../nfe/nfe.schemas'
+import { schemaCancelarNfe, schemaConsultaStatusNfe, schemaInutilizar, schemaRespostaInutilizacao, schemaRespostaStatusNfe } from '../nfe/nfe.schemas'
+import { inutilizarNumeracao } from '../nfe/nfe.inutilizacao'
 import { consultarStatusNfe } from '../nfe/nfe.eventos'
 import { schemaCancelarSubstituicaoNfce, schemaEmitirNfce } from './nfce.schemas'
 import { cancelarNfce, cancelarNfcePorSubstituicao, emitirNfce } from './nfce.service'
-import { EXEMPLO_EMITIR_NFCE, EXEMPLO_CANCELAR_NFCE, EXEMPLO_CANCELAR_SUBSTITUICAO_NFCE } from '../../docs/exemplos'
+import { EXEMPLO_EMITIR_NFCE, EXEMPLO_CANCELAR_NFCE, EXEMPLO_CANCELAR_SUBSTITUICAO_NFCE, EXEMPLO_INUTILIZAR } from '../../docs/exemplos'
 
 export const rotasNfce: FastifyPluginAsyncZod = async (app) => {
   app.post(
@@ -95,6 +97,31 @@ primeira tinha sido autorizada. Informe a primeira em \`chaveAcesso\` e a emitid
       },
     },
     async (request, reply) => reply.status(200).send(await cancelarNfcePorSubstituicao(request.body)),
+  )
+
+  app.post(
+    '/nfce/inutilizar',
+    {
+      schema: {
+        tags: ['NFC-e'],
+        summary: 'Inutilizar numeracao da NFC-e',
+        description: `
+Avisa a SEFAZ que uma faixa de numeros nao sera usada (falha na sequencia). Devolve o XML \`ProcInutNFe\`.
+
+**Regras**
+- Numero ja emitido na faixa, mesmo cancelado -> **241**. Faixa identica a um pedido anterior **563**; com algum numero ja inutilizado **256**
+- Faixa inicial maior que a final **224**. Mais de 10.000 numeros **201**
+- Ano maior que o atual **453** ou menor que 2006 **454**. Serie 910 a 969, de pessoa fisica **266**
+- CNPJ invalido **207**. Justificativa fora de 15 a 255 caracteres **215**
+
+Depois disso, emitir com um numero da faixa da **206**, e a numeracao automatica pula a faixa.
+        `.trim(),
+        body: schemaInutilizar,
+        exemplo: EXEMPLO_INUTILIZAR,
+        response: { 200: schemaRespostaInutilizacao.describe('Inutilizacao homologada (102) ou rejeitada (sucesso=false)'), 400: schemaErro },
+      },
+    },
+    async (request, reply) => reply.status(200).send(await inutilizarNumeracao(request.body, '65')),
   )
 
   app.get(

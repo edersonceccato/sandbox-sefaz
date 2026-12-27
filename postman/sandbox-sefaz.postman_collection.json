@@ -147,6 +147,14 @@
     {
       "key": "chaveNfceSubstituta",
       "value": ""
+    },
+    {
+      "key": "inutInicial",
+      "value": ""
+    },
+    {
+      "key": "inutFinal",
+      "value": ""
     }
   ],
   "item": [
@@ -2376,6 +2384,46 @@
           }
         },
         {
+          "name": "Inutilizar numeracao (102)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = (Math.floor(Date.now() / 1000) % 9000000) * 100 + 1;",
+                  "pm.collectionVariables.set('inutInicial', n);",
+                  "pm.collectionVariables.set('inutFinal', n + 9);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 102', () => pm.expect(j.cstat).to.eql('102'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\",\n  \"uf\": \"SP\",\n  \"serie\": 900,\n  \"numeroInicial\": {{inutInicial}},\n  \"numeroFinal\": {{inutFinal}},\n  \"justificativa\": \"Falha no sistema pulou a sequencia de numeros\"\n}"
+            },
+            "url": "{{baseUrl}}/nfe/inutilizar"
+          }
+        },
+        {
           "name": "Status do servico (107)",
           "event": [
             {
@@ -2627,6 +2675,46 @@
               "raw": "{\n  \"chaveAcesso\": \"{{chaveNfceDuplicada}}\",\n  \"chaveSubstituta\": \"{{chaveNfceSubstituta}}\",\n  \"justificativa\": \"Nota emitida em duplicidade por falta de resposta da SEFAZ\"\n}"
             },
             "url": "{{baseUrl}}/nfce/cancelar-substituicao"
+          }
+        },
+        {
+          "name": "Inutilizar numeracao (102)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = (Math.floor(Date.now() / 1000) % 9000000) * 100 + 1;",
+                  "pm.collectionVariables.set('inutInicial', n);",
+                  "pm.collectionVariables.set('inutFinal', n + 9);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "pm.test('cStat 102', () => pm.expect(j.cstat).to.eql('102'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\",\n  \"uf\": \"SP\",\n  \"serie\": 900,\n  \"numeroInicial\": {{inutInicial}},\n  \"numeroFinal\": {{inutFinal}},\n  \"justificativa\": \"Falha no sistema pulou a sequencia de numeros\"\n}"
+            },
+            "url": "{{baseUrl}}/nfce/inutilizar"
           }
         },
         {

@@ -125,6 +125,25 @@ model DocumentoVinculado {
   @@map("documentos_vinculados")
 }
 
+// Faixas de numeracao inutilizadas da NF-e (55) e da NFC-e (65).
+model Inutilizacao {
+  id String @id @default(uuid())
+
+  modelo        String // 55 | 65
+  cnpj          String
+  serie         String
+  numeroInicial Int
+  numeroFinal   Int
+  ano           Int // 2 digitos
+  justificativa String
+  protocolo     String
+  xml           String   @db.Text // ProcInutNFe
+  criadoEm      DateTime @default(now())
+
+  @@index([modelo, cnpj, serie])
+  @@map("inutilizacoes")
+}
+
 // Sequencia de numeracao dos documentos (auto-incremento no servidor).
 // A "chave" identifica a sequencia, ex.: "CTE|1|11222333000181"
 // (tipo | serie | CNPJ do emitente). Cada emissao pega o proximo valor.

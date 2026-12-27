@@ -195,6 +195,19 @@ async function main() {
   const status = await (await fetch(`${BASE}/nfce/status?uf=PR`)).json() as Payload
   conferir('107  status do servico', status.cstat === '107' && status.cUF === '41', JSON.stringify(status))
 
+  // ── Inutilizacao de numeracao ──
+  const inicio = Number(String(Date.now()).slice(-7)) * 10 + 1
+  const SERIE_INUT = 7
+  const inutilizar = (nome: string, corpo: Payload, cstat: string) =>
+    esperar(nome, { cnpj: EXEMPLO.emitente.documento, uf: 'SP', serie: SERIE_INUT, numeroInicial: inicio + 1, numeroFinal: inicio + 5, justificativa: 'Falha no sistema pulou a sequencia', ...corpo }, cstat, '/nfce/inutilizar')
+  const naSerie = (numero?: number) => com((p) => { p.serie = SERIE_INUT; if (numero) p.numero = numero })
+  await esperar('nota antes da faixa', naSerie(inicio), '100')
+  await inutilizar('numero ja emitido na faixa', { numeroInicial: inicio }, '241')
+  const inutilizada = await inutilizar('inutilizacao', {}, '102')
+  conferir('xml  inutilizacao do modelo 65', tag(inutilizada.xml, 'mod') === '65', tag(inutilizada.xml, 'mod'))
+  await esperar('numero inutilizado', naSerie(inicio + 3), '206')
+  await esperar('NF-e com o mesmo numero nao e afetada', { ...naSerie(inicio + 3), destinatario: consumidor, pagamentos: undefined, troco: undefined, itens: undefined }, '100', '/nfe/emitir')
+
   // ── Contingencia off-line e cancelamento por substituicao ──
   const entrada = (minutos: number) => new Date(Date.now() - minutos * 60000).toISOString()
   const offline = (alterar: (p: Payload) => void = () => {}, minutos = 10) =>
