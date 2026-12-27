@@ -11,6 +11,7 @@
 import { writeFileSync } from 'node:fs'
 import { EXEMPLO_EMITIR_NFSE, EXEMPLO_EMITIR_NFE } from '../src/docs/exemplos'
 import { calcularDvModulo11 } from '../src/shared/utils/chave-acesso'
+import { calcularIbsCbs, GrupoIbsCbs } from '../src/modules/nfse/nfse.ibscbs'
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:3333'
 type Payload = Record<string, any>
@@ -71,7 +72,9 @@ async function main() {
   conferir('      chave: municipio, ambiente, inscricao, numero e serie', chave.startsWith('42082032' + '2' + '11222333000181' + String(base.dados?.nNFSe).padStart(13, '0')) && chave.slice(40, 45) === '01001', chave)
   conferir('      Id da DPS', base.xml?.includes(`Id="DPS4208203211222333000181${'01001'}${String(base.dados?.nDPS).padStart(15, '0')}"`), base.xml?.match(/Id="DPS[^"]*"/)?.[0])
 
-  await esperar('payload minimo', { prestador: { documento: '11222333000181', nome: 'P' }, tomador: { documento: '52998224725', nome: 'T' }, municipio: 'Itajai', codMunicipio: '4208203', servico: { codTribNacional: '010101', descricao: 'x' }, valores: { valorServico: 0.01 } }, 'A000')
+  const minimo = (optanteSimples: boolean) => ({ prestador: { documento: '11222333000181', nome: 'P', optanteSimples }, tomador: { documento: '52998224725', nome: 'T' }, municipio: 'Itajai', codMunicipio: '4208203', servico: { codTribNacional: '010101', descricao: 'x' }, valores: { valorServico: 0.01 } })
+  await esperar('payload minimo (ME/EPP)', minimo(true), 'A000')
+  await esperar('payload minimo de nao optante: IBS/CBS exige o endereco do tomador', minimo(false), 'E0239')
   const semTomador = await esperar('sem tomador', com((p) => delete p.tomador), 'A000')
   conferir('      XML sem o grupo toma', !semTomador.xml?.includes('<toma>'))
   await esperar('tomador CNPJ, com mascara', com((p) => (p.tomador.documento = '11.444.777/0001-61')), 'A000')
@@ -109,10 +112,73 @@ async function main() {
   conferir('      caracteres reservados escapados', especiais.xml?.includes('Ação &amp; &lt;b&gt;&quot;teste&quot;&lt;/b&gt;') && especiais.xml?.includes('Irmãos &amp; Cia &lt;Ltda&gt;'))
   await esperar('descricao de 2000 caracteres', com((p) => (p.servico.descricao = 'Transporte de carga '.repeat(100).trim())), 'A000')
 
+  // ── IBS/CBS ──
+  // Primeiro grupo IBSCBS do XML = totais da NFS-e; o segundo e o declarado na DPS.
+  const grupos = (r: Payload) => (r.xml?.match(/<IBSCBS>.*?<\/IBSCBS>/gs) ?? []).map((xml: string) => ({ xml }))
+  conferir('ME/EPP sem o grupo IBSCBS', grupos(base).length === 0)
+  const [nfseIbs, dpsIbs] = grupos(descontos)
+  conferirXml('nao optante: grupo da DPS preenchido', dpsIbs, { cIndOp: '100301', CST: '000', cClassTrib: '000001', indFinal: undefined })
+  // vBC = 1000 - 100 - 35 (as deducoes do ISSQN nao entram)
+  conferirXml('totais de 2026 (0,9% / 0,1% / 0%)', nfseIbs, { cLocalidadeIncid: '3518800', vBC: '865.00', pIBSUF: '0.10', pAliqEfetUF: '0.10', pIBSMun: '0.00', pCBS: '0.90', pRedAliqCBS: undefined, vTotNF: '815.00', vIBSTot: '0.87', vIBSUF: '0.87', vIBSMun: '0.00', vCBS: '7.79' })
+  const reduzida = await esperar('obra com reducao de 50% (padrao do item 07.02)', naoOptante((p) => { p.servico.codTribNacional = '070201'; p.servico.obra = { codigo: '123456789012' }; p.servico.codMunPrestacao = '3550308'; p.valores = { valorServico: 1000, aliquota: 5 } }), 'A000')
+  conferirXml('aliquotas efetivas', grupos(reduzida)[0], { cLocalidadeIncid: '3550308', xLocalidadeIncid: 'São Paulo', vBC: '950.00', pRedAliqUF: '50.00', pAliqEfetUF: '0.05', pRedAliqCBS: '50.00', pAliqEfetCBS: '0.45', vIBSTot: '0.48', vCBS: '4.28' })
+  conferirXml('cIndOp e cClassTrib do item', grupos(reduzida)[1], { cIndOp: '020201', CST: '200', cClassTrib: '200046' })
+  const regular = await esperar('ME/EPP que optou pelo regime regular', com((p) => (p.ibsCbs = { consumidorFinal: true })), 'A000')
+  conferirXml('grupo so quando enviado', grupos(regular)[1], { indFinal: '1', cIndOp: '060101', cClassTrib: '000001' })
+  const semTributo = await esperar('servico financeiro sem tributacao na NFS-e (820007)', naoOptante((p) => { p.servico.codTribNacional = '150101'; p.valores = { valorServico: 1000, aliquota: 5 } }), 'A000')
+  conferirXml('so o vTotNF', grupos(semTributo)[0], { cLocalidadeIncid: undefined, vBC: undefined, vTotNF: '1000.00', vIBSTot: undefined, vCBS: undefined })
+  conferirXml('DPS sem cIndOp', grupos(semTributo)[1], { cIndOp: undefined, CST: '820' })
+  const unidade = { cep: '01310-100', logradouro: 'Avenida Exemplo', numero: '100', bairro: 'Centro' }
+  const imovel = await esperar('cessao de espaco com imovel (03.03)', naoOptante((p) => { p.servico.codTribNacional = '030302'; p.ibsCbs = { imovel: { codMunicipio: '4208203', unidades: [{ inscricaoFiscal: '12345', endereco: unidade }, { cib: '1234567A' }] } } }), 'A000')
+  conferirXml('grupo imovel', grupos(imovel)[1], { cIndOp: '020101', cMun: '4208203', inscImobFisc: '12345', CEP: '01310100', cCIB: '1234567A', cClassTrib: '200027' })
+  const maritima = await esperar('aguas maritimas, nao optante', naoOptante((p) => (p.servico.codMunPrestacao = '0000000')), 'A000')
+  conferirXml('cIndOp admitido em aguas maritimas', grupos(maritima)[1], { cIndOp: '100301' })
+  const antes = await esperar('competencia antes da obrigatoriedade', naoOptante((p) => (p.competencia = '2026-09-30')), 'A000')
+  conferir('      sem o grupo IBSCBS', grupos(antes).length === 0)
+
+  const ibs = (nome: string, ibsCbs: Payload, cstat: string, alterar: (p: Payload) => void = () => {}) => esperar(nome, naoOptante((p) => { p.ibsCbs = ibsCbs; alterar(p) }), cstat)
+  await ibs('grupo com competencia de 2025', {}, 'E0850', (p) => (p.competencia = '2025-12-31'))
+  await ibs('cClassTrib que nao e de NFS-e', { cClassTrib: '000002' }, 'E0958')
+  await ibs('cClassTrib de outro CST', { cst: '000', cClassTrib: '200029' }, 'E0959')
+  await ibs('cIndOp sem tributacao', { cClassTrib: '410004', cIndOp: '100301' }, 'E0859')
+  await ibs('cIndOp inexistente', { cIndOp: '999999' }, 'E0901')
+  await ibs('cIndOp vedado em aguas maritimas', { cIndOp: '030101' }, 'E0915', (p) => (p.servico.codMunPrestacao = '0000000'))
+  await ibs('incidencia no tomador sem endereco', { cIndOp: '100301' }, 'E0239', (p) => delete p.tomador.endereco)
+  await ibs('incidencia no destinatario sem endereco', { cIndOp: '100302' }, 'E0243', (p) => delete p.tomador.endereco)
+  await ibs('imovel em servico com obra', { imovel: { codMunicipio: '4208203' } }, 'E0931', (p) => { p.servico.codTribNacional = '070201'; p.servico.obra = { codigo: '1' } })
+  await ibs('cIndOp de imovel sem o grupo', { cIndOp: '020101' }, 'E0932')
+  await ibs('imovel sem unidade imobiliaria', { cIndOp: '020101', imovel: { codMunicipio: '4208203' } }, 'E0938')
+  await ibs('imovel em operacao que nao e de imovel', { cIndOp: '060101', imovel: { codMunicipio: '4208203' } }, 'E0928')
+  await ibs('municipio do imovel inexistente', { cIndOp: '020202', imovel: { codMunicipio: '4299999' } }, 'E0929')
+  await ibs('cClassTrib com diferimento (nao suportado)', { cClassTrib: '515001' }, '400')
+  await ibs('unidade com CIB e endereco', { imovel: { codMunicipio: '4208203', unidades: [{ cib: '12345678', endereco: unidade }] } }, '400')
+
+  // Competencia futura e rejeitada, entao 2027 e conferido direto no calculo. Valores da
+  // calculadora da RFB para as aliquotas 10,4 / 0,05 / 0,05 (consulta de 27/12/2026).
+  for (const [bc, reducao, ibsUf, vIbs, cbs] of [[1234.57, 50, 0.31, 0.62, 64.2], [1234.57, 30, 0.43, 0.86, 89.88], [4756.55, 0, 2.38, 4.76, 494.68], [15, 0, 0.01, 0.02, 1.56]]) {
+    const grupo: GrupoIbsCbs = { cst: '000', cClassTrib: '000001', tributa: true, redIbs: reducao, redCbs: reducao, cIndOp: '100301' }
+    const c = calcularIbsCbs(grupo, '2027-01-05', { valorServico: bc, vISSQN: 0, vLiquido: bc })
+    const total2027 = Math.round((bc + vIbs + cbs) * 100) / 100
+    conferir(`2027: base ${bc} com reducao de ${reducao}%`, c.tributos?.uf.valor === ibsUf && c.tributos.vIBSTot === vIbs && c.tributos.fed.valor === cbs && c.vTotNF === total2027, JSON.stringify(c))
+  }
+
   // ── Numeracao ──
   const lote = await Promise.all(Array.from({ length: 10 }, () => post('/nfse/emitir', clone())))
   const numeros = lote.map((r) => Number(r.dados?.nNFSe)).sort((a, b) => a - b)
   conferir('10 emissoes simultaneas com numeros seguidos e unicos', new Set(lote.map((r) => r.chaveAcesso)).size === 10 && numeros[9] - numeros[0] === 9, numeros)
+
+  const proximo = Number((await post('/nfse/emitir', clone())).dados?.nDPS) + 5
+  const informado = await esperar('nDPS informado', com((p) => (p.nDPS = proximo)), 'A000')
+  conferirXml('numero usado na DPS', informado, { nDPS: String(proximo) })
+  await esperar('nDPS repetido', com((p) => (p.nDPS = `000${proximo}`)), 'E0014')
+  await esperar('mesmo nDPS em outra serie', com((p) => { p.nDPS = proximo; p.serieDps = String(1 + (proximo % 900)) }), 'A000')
+  await esperar('mesmo nDPS em outro municipio', com((p) => { p.nDPS = proximo; p.codMunicipio = '3550308'; p.municipio = 'Sao Paulo'; p.prestador.endereco.codMunicipio = '3550308' }), 'A000')
+  const seguinte = await esperar('numeracao automatica continua do informado', clone(), 'A000')
+  conferir('      proximo numero', seguinte.dados?.nDPS === String(proximo + 1), seguinte.dados?.nDPS)
+  const repetidas = await Promise.all([1, 2, 3].map(() => post('/nfse/emitir', com((p) => (p.nDPS = proximo + 2)))))
+  conferir('3 emissoes simultaneas com o mesmo nDPS: so uma passa', repetidas.map((r) => r.cstat).sort().join() === 'A000,E0014,E0014', repetidas.map((r) => r.cstat))
+  await esperar('nDPS zero', com((p) => (p.nDPS = 0)), '400')
+  await esperar('nDPS com letras', com((p) => (p.nDPS = '12A')), '400')
 
   // ── Rejeicoes: DPS e prestador ──
   await esperar('serie fora da faixa de aplicativo proprio', com((p) => (p.serieDps = '70000')), 'E0010')
@@ -203,6 +269,49 @@ async function main() {
 
   const pdf = await fetch(`${BASE}/documentos/${chave}/pdf`)
   conferir('DANFSe baixado', pdf.headers.get('content-type') === 'application/pdf' && Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString() === '%PDF-')
+
+  // ── Substituicao ──
+  const substituir = (nome: string, original: Payload, corpo: Payload, cstat: string, subst: Payload = {}) =>
+    esperar(nome, { ...corpo, substituicao: { chaveSubstituida: original.chaveAcesso, codigoMotivo: '99', motivo: 'Correcao da descricao do servico', ...subst } }, cstat, '/nfse/substituir')
+  const antiga = await post('/nfse/emitir', clone())
+  const trocada = com((p) => (p.servico.descricao = 'Descricao corrigida'))
+  await substituir('chave com DV errado', { chaveAcesso: `${antiga.chaveAcesso}`.slice(0, 49) + ((Number(`${antiga.chaveAcesso}`[49]) + 1) % 10) }, trocada, 'E0042')
+  await substituir('chave de outro prestador', pf, trocada, 'E0042')
+  const semDv = `${antiga.chaveAcesso}`.slice(0, 23) + '9999999999999' + `${antiga.chaveAcesso}`.slice(36, 49)
+  await substituir('NFS-e inexistente', { chaveAcesso: semDv + calcularDvModulo11(semDv) }, trocada, 'E0044')
+  await substituir('NFS-e cancelada', base, trocada, 'E0046')
+  await substituir('motivo 99 sem descricao', antiga, trocada, 'E0078', { motivo: undefined })
+  await substituir('motivo fora da lista', antiga, trocada, '400', { codigoMotivo: '06' })
+  await substituir('sem o grupo substituicao', antiga, { ...trocada, substituicao: undefined }, '400', { chaveSubstituida: undefined })
+  await substituir('ME/EPP muda o valor', antiga, com((p) => (p.valores.valorServico = 1)), 'E0063')
+  await substituir('ME/EPP muda o tomador', antiga, com((p) => (p.tomador.documento = '11444777000161')), 'E0063')
+  await substituir('ME/EPP muda a competencia', antiga, com((p) => (p.competencia = '2026-01-01')), 'E0063')
+  await substituir('ME/EPP vira nao optante e muda o servico', antiga, naoOptante((p) => (p.servico.codTribNacional = '010101')), 'E0064')
+  await substituir('substituta com erro de emissao', antiga, com((p) => (p.valores.aliquota = 6)), 'E0595')
+  await substituir('_simular prazo expirado', antiga, { ...trocada, _simular: 'E0050' }, 'E0050')
+  const intacta = (await fetch(`${BASE}/documentos/${antiga.chaveAcesso}/evento`)).status
+  conferir('      rejeicoes nao alteram a original', intacta === 404, intacta)
+
+  const nova = await substituir('substituicao', antiga, trocada, 'A000')
+  conferirXml('grupo subst na DPS', nova, { chSubstda: antiga.chaveAcesso, cMotivo: '99', xMotivo: 'Correcao da descricao do servico', cStat: '100' })
+  const xmlSubst = await (await fetch(`${BASE}/documentos/${antiga.chaveAcesso}/evento`)).text()
+  if (process.env.SALVAR_EM) {
+    writeFileSync(`${process.env.SALVAR_EM}/evento-subst.xml`, xmlSubst)
+    writeFileSync(`${process.env.SALVAR_EM}/substituida.pdf`, Buffer.from(await (await fetch(`${BASE}/documentos/${antiga.chaveAcesso}/pdf`)).arrayBuffer()))
+  }
+  conferirXml('evento e105102 na original', { xml: xmlSubst }, { chNFSe: antiga.chaveAcesso, xDesc: 'Cancelamento de NFS-e por Substituição', cMotivo: '99', chSubstituta: nova.chaveAcesso })
+  const eventos = await (await fetch(`${BASE}/documentos/${antiga.chaveAcesso}/eventos`)).json() as Payload
+  conferir('      evento listado na original', JSON.stringify(eventos).includes('105102'), JSON.stringify(eventos).slice(0, 200))
+  await substituir('substituir de novo a mesma', antiga, trocada, 'E0046')
+  const jaSubstituida = await esperar('cancelar a substituida', { chaveAcesso: antiga.chaveAcesso, justificativa }, 'E0840', '/nfse/cancelar')
+  conferir('      a mensagem cita a substituicao', String(jaSubstituida.mensagem).includes('Cancelamento de NFS-e por Substituição'), jaSubstituida.mensagem)
+  const terceira = await substituir('substituir a substituta (desenquadramento, sem descricao)', nova, naoOptante(), 'A000', { codigoMotivo: '01', motivo: undefined })
+  await substituir('nao optante muda o local da prestacao', terceira, naoOptante((p) => (p.servico.codMunPrestacao = '3550308')), 'E0059')
+  await substituir('nao optante vira ME/EPP e muda o valor', terceira, com((p) => (p.valores.valorServico = 1)), 'E0060')
+  await substituir('MEI muda o valor', mei, com((p) => { p.prestador.opSimpNac = '2'; p.valores = { valorServico: 1 } }), 'E0061')
+  await substituir('MEI vira nao optante e muda o servico', mei, naoOptante((p) => (p.servico.codTribNacional = '010101')), 'E0062')
+  const disputa = await Promise.all([1, 2, 3].map(() => post('/nfse/substituir', { ...naoOptante(), substituicao: { chaveSubstituida: terceira.chaveAcesso, codigoMotivo: '05' } })))
+  conferir('3 substituicoes simultaneas: so uma passa', disputa.map((r) => r.cstat).sort().join() === 'A000,E0046,E0046', disputa.map((r) => r.cstat))
 
   console.log(falhas ? `\n${falhas} falha(s) em ${total} verificacoes` : `\nTodas as ${total} verificacoes passaram`)
   process.exit(falhas ? 1 : 0)

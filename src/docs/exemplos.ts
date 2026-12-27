@@ -243,6 +243,16 @@ export const EXEMPLO_CANCELAR_NFSE = {
   justificativa: 'Cancelamento de teste da nota de servico',
 }
 
+export const EXEMPLO_SUBSTITUIR_NFSE = {
+  ...EXEMPLO_EMITIR_NFSE,
+  servico: { ...EXEMPLO_EMITIR_NFSE.servico, descricao: 'TRANSPORTE RODOVIARIO DE CARGA - DESCRICAO CORRIGIDA' },
+  substituicao: {
+    chaveSubstituida: EXEMPLO_CANCELAR_NFSE.chaveAcesso,
+    codigoMotivo: '99',
+    motivo: 'Correcao da descricao do servico',
+  },
+}
+
 // ── CIOT ──
 export const EXEMPLO_EMITIR_CIOT = {
   contratante: { documento: CNPJ, nome: 'EMBARCADOR CONTRATANTE LTDA' },

@@ -28,6 +28,7 @@ export interface DadosNfseXml {
   nDFSe: string
   serie: string
   nDPS: string
+  substituicao?: { chaveSubstituida: string; codigoMotivo: string; motivo?: string }
   codMunEmissor: string // cLocEmi (IBGE)
   localEmissao: string
   codMunPrestacao: string // cLocPrestacao (IBGE ou 0000000)
@@ -73,6 +74,32 @@ export interface DadosNfseXml {
     vLiquido: number
     issRetido?: boolean
   }
+  ibsCbs?: {
+    cst: string
+    cClassTrib: string
+    cIndOp?: string
+    consumidorFinal?: boolean
+    imovel?: {
+      codMunicipio: string
+      unidades?: {
+        inscricaoFiscal?: string
+        cib?: string
+        endereco?: { cep: string; logradouro: string; numero: string; complemento?: string; bairro: string }
+      }[]
+    }
+    codMunIncidencia: string // cLocalidadeIncid (IBGE)
+    localIncidencia: string
+    vTotNF: number
+    // So existe quando o cClassTrib indica tributacao.
+    tributos?: { vBC: number; uf: TributoIbsCbs; mun: TributoIbsCbs; fed: TributoIbsCbs; vIBSTot: number }
+  }
+}
+
+interface TributoIbsCbs {
+  aliquota: number
+  reducao: number
+  efetiva: number
+  valor: number
 }
 
 const doc = (p: { cnpj?: string; cpf?: string }) => (p.cnpj ? t('CNPJ', p.cnpj) : t('CPF', p.cpf))
@@ -160,6 +187,41 @@ export function montarXmlNfse(d: DadosNfseXml): string {
       ),
   )
 
+  const ibs = d.ibsCbs
+  const ibsCbsDps = ibs
+    ? bloco(
+        'IBSCBS',
+        (ibs.consumidorFinal === undefined ? '' : t('indFinal', ibs.consumidorFinal ? '1' : '0')) +
+          t('cIndOp', ibs.cIndOp) +
+          (ibs.imovel
+            ? bloco(
+                'imovel',
+                t('cMun', ibs.imovel.codMunicipio) +
+                  (ibs.imovel.unidades ?? [])
+                    .map((u) =>
+                      bloco(
+                        'gUnidImob',
+                        t('inscImobFisc', u.inscricaoFiscal) +
+                          t('cCIB', u.cib) +
+                          (u.endereco
+                            ? bloco(
+                                'end',
+                                t('CEP', u.endereco.cep.replace('-', '')) +
+                                  t('xLgr', u.endereco.logradouro) +
+                                  t('nro', u.endereco.numero) +
+                                  t('xCpl', u.endereco.complemento) +
+                                  t('xBairro', u.endereco.bairro),
+                              )
+                            : ''),
+                      ),
+                    )
+                    .join(''),
+              )
+            : '') +
+          bloco('valores', bloco('trib', t('CST', ibs.cst) + t('cClassTrib', ibs.cClassTrib))),
+      )
+    : ''
+
   const infDPS = bloco(
     'infDPS',
     t('tpAmb', '2') +
@@ -171,11 +233,20 @@ export function montarXmlNfse(d: DadosNfseXml): string {
       t('tpEmit', '1') +
       t('finNFSe', '0') +
       t('cLocEmi', d.codMunEmissor) +
+      (d.substituicao
+        ? bloco(
+            'subst',
+            t('chSubstda', d.substituicao.chaveSubstituida) +
+              t('cMotivo', d.substituicao.codigoMotivo) +
+              t('xMotivo', d.substituicao.motivo),
+          )
+        : '') +
       prest +
       toma +
       t('indDest', '0') +
       serv +
-      valoresDps,
+      valoresDps +
+      ibsCbsDps,
     `Id="${d.idDps}"`,
   )
   const dps = bloco('DPS', infDPS, `${NS} ${VERSAO}`)
@@ -211,6 +282,44 @@ export function montarXmlNfse(d: DadosNfseXml): string {
         t('vTotalRet', n2(valores.vTotalRet))) + t('vLiq', n2(valores.vLiquido)),
   )
 
+  // Aliquotas e totais do IBS/CBS. Sem tributacao, so o vTotNF (E1518, E1524, E1562 e E1573).
+  const tributo = (tag: string, sufixo: string, x: TributoIbsCbs) =>
+    bloco(
+      tag,
+      t(`p${sufixo}`, n2(x.aliquota)) +
+        (x.reducao ? t(`pRedAliq${sufixo.replace('IBS', '')}`, n2(x.reducao)) : '') +
+        t(`pAliqEfet${sufixo.replace('IBS', '')}`, n2(x.efetiva)),
+    )
+  const trib = ibs?.tributos
+  const ibsCbsNfse = ibs
+    ? bloco(
+        'IBSCBS',
+        (trib
+          ? t('cLocalidadeIncid', ibs.codMunIncidencia) +
+            t('xLocalidadeIncid', ibs.localIncidencia) +
+            bloco(
+              'valores',
+              t('vBC', n2(trib.vBC)) +
+                tributo('uf', 'IBSUF', trib.uf) +
+                tributo('mun', 'IBSMun', trib.mun) +
+                tributo('fed', 'CBS', trib.fed),
+            )
+          : '') +
+          bloco(
+            'totCIBS',
+            t('vTotNF', n2(ibs.vTotNF)) +
+              (trib
+                ? bloco(
+                    'gIBS',
+                    t('vIBSTot', n2(trib.vIBSTot)) +
+                      bloco('gIBSUFTot', t('vIBSUF', n2(trib.uf.valor))) +
+                      bloco('gIBSMunTot', t('vIBSMun', n2(trib.mun.valor))),
+                  ) + bloco('gCBS', t('vCBS', n2(trib.fed.valor)))
+                : ''),
+          ),
+      )
+    : ''
+
   const infNFSe = bloco(
     'infNFSe',
     t('xLocEmi', d.localEmissao) +
@@ -228,6 +337,7 @@ export function montarXmlNfse(d: DadosNfseXml): string {
       t('nDFSe', d.nDFSe) +
       emit +
       valoresNfse +
+      ibsCbsNfse +
       dps,
     `Id="NFS${d.chaveNfse}"`,
   )
@@ -235,16 +345,19 @@ export function montarXmlNfse(d: DadosNfseXml): string {
   return `${CABECALHO_XML}\n${AVISO_XML}\n${bloco('NFSe', infNFSe, `${VERSAO} ${NS}`)}`
 }
 
-// ── Evento e101101 (Cancelamento de NFS-e), Anexo II do leiaute 1.02 ──
+// ── Eventos e101101 (Cancelamento de NFS-e) e e105102 (Cancelamento por Substituicao,
+// quando ha chaveSubstituta), Anexo II do leiaute 1.02 ──
 export function montarXmlEventoCancelamentoNfse(d: {
   chaveNfse: string
   autor: { cnpj?: string; cpf?: string }
   dhEvento: string
   nDFSe: string
-  codigoMotivo: string // 1=Erro na emissao 2=Servico nao prestado 9=Outros
-  justificativa: string
+  codigoMotivo: string // e101101: 1=Erro na emissao 2=Servico nao prestado 9=Outros; e105102: 01 a 05 e 99
+  justificativa?: string // obrigatoria so no e101101
+  chaveSubstituta?: string
 }): string {
-  const idPedido = `${d.chaveNfse}101101`
+  const tipo = d.chaveSubstituta ? '105102' : '101101'
+  const idPedido = `${d.chaveNfse}${tipo}`
   const infPedReg = bloco(
     'infPedReg',
     t('tpAmb', '2') +
@@ -252,7 +365,13 @@ export function montarXmlEventoCancelamentoNfse(d: {
       t('dhEvento', d.dhEvento) +
       (d.autor.cnpj ? t('CNPJAutor', d.autor.cnpj) : t('CPFAutor', d.autor.cpf)) +
       t('chNFSe', d.chaveNfse) +
-      bloco('e101101', t('xDesc', 'Cancelamento de NFS-e') + t('cMotivo', d.codigoMotivo) + t('xMotivo', d.justificativa)),
+      bloco(
+        `e${tipo}`,
+        t('xDesc', d.chaveSubstituta ? 'Cancelamento de NFS-e por Substituição' : 'Cancelamento de NFS-e') +
+          t('cMotivo', d.codigoMotivo) +
+          t('xMotivo', d.justificativa) +
+          t('chSubstituta', d.chaveSubstituta),
+      ),
     `Id="PRE${idPedido}"`,
   )
   const infEvento = bloco(

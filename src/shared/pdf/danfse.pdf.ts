@@ -23,6 +23,7 @@ const SITUACAO: Record<string, string> = { '100': 'NFS-e Gerada', '107': 'NFS-e 
 
 const cortar = (texto: string, max: number) => (texto.length > max ? `${texto.slice(0, max)}...` : texto)
 const reais = (v?: number) => (v === undefined ? '-' : `R$ ${fmtReal(v)}`)
+const porcento = (v: number) => `${fmtReal(v)} %`
 const dataBr = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
 const dataHoraBr = (iso: string) => `${dataBr(iso)} ${iso.slice(11, 19)}`
 
@@ -87,10 +88,18 @@ function linhasPessoa(
 export function gerarDanfse(d: DadosNfseXml, municipioTomador?: string): Promise<string> {
   const { prestador, tomador, servico, valores } = d
   const mei = prestador.opSimpNac === '2'
+  const ibs = d.ibsCbs
+  const trib = ibs?.tributos
   const temAjustes = valores.deducoes !== undefined || valores.descontoIncondicionado !== undefined
   const complementares = [
+    d.substituicao && `NFS-e Subst.: ${d.substituicao.chaveSubstituida}`,
     servico.obra && `Inf. Obra - Cód. Obra: ${servico.obra.codigo}`,
     servico.evento && `Cod. Evt.: ${servico.evento.identificacao}`,
+    ...(ibs?.imovel?.unidades ?? []).flatMap((u) => [
+      u.inscricaoFiscal && `Insc. Imob.: ${u.inscricaoFiscal}`,
+      u.cib && `Inf. Imóvel - CIB: ${u.cib}`,
+      u.endereco && `Inf. Imóvel - CEP: ${u.endereco.cep}`,
+    ]),
   ].filter(Boolean)
 
   const content: any[] = [
@@ -238,7 +247,7 @@ export function gerarDanfse(d: DadosNfseXml, municipioTomador?: string): Promise
       ],
     ]),
 
-    // ── Tributacao federal e IBS/CBS (grupos que o sandbox ainda nao emite) ──
+    // ── Tributacao federal (o sandbox nao emite) e IBS/CBS ──
     quadro([
       [
         tituloBloco('TRIBUTAÇÃO FEDERAL (EXCETO CBS)'),
@@ -250,27 +259,35 @@ export function gerarDanfse(d: DadosNfseXml, municipioTomador?: string): Promise
     quadro([
       [
         tituloBloco('TRIBUTAÇÃO IBS / CBS'),
-        celula('CST / cClassTrib'),
-        celula('Indicador de Operação / Código IBGE Incidência / Município Incidência / Sigla UF', undefined, largo),
+        celula('CST / cClassTrib', ibs && `${ibs.cst} / ${ibs.cClassTrib}`),
+        celula(
+          'Indicador de Operação / Código IBGE Incidência / Município Incidência / Sigla UF',
+          trib && `${ibs!.cIndOp} / ${ibs!.codMunIncidencia} / ${municipioUf(ibs!.localIncidencia, ibs!.codMunIncidencia)}`,
+          largo,
+        ),
         {},
       ],
       [
-        celula('Ajustes da Base de Cálculo'),
-        celula('Base de Cálculo Após Ajustes'),
-        celula('Red. Alíquota IBS / Red. Alíquota CBS'),
-        celula('Alíquota - IBS UF / IBS Mun'),
+        celula('Ajustes da Base de Cálculo', trib && reais((valores.descontoIncondicionado ?? 0) + valores.vISSQN)),
+        celula('Base de Cálculo Após Ajustes', reais(trib?.vBC)),
+        // As tres reducoes (IBS UF / IBS Mun / CBS) dividem a mesma celula.
+        celula(
+          'Red. Alíquota IBS / Red. Alíquota CBS',
+          trib && [trib.uf, trib.mun, trib.fed].map((x) => (x.reducao ? porcento(x.reducao) : '-')).join(' / '),
+        ),
+        celula('Alíquota - IBS UF / IBS Mun', trib && `${porcento(trib.uf.aliquota)} / ${porcento(trib.mun.aliquota)}`),
       ],
       [
-        celula('Alíq. Efetiva Municipal - IBS'),
-        celula('Valor Apurado Municipal - IBS'),
-        celula('Alíq. Efetiva Estadual - IBS'),
-        celula('Valor Apurado Estadual - IBS'),
+        celula('Alíq. Efetiva Municipal - IBS', trib && porcento(trib.mun.efetiva)),
+        celula('Valor Apurado Municipal - IBS', reais(trib?.mun.valor)),
+        celula('Alíq. Efetiva Estadual - IBS', trib && porcento(trib.uf.efetiva)),
+        celula('Valor Apurado Estadual - IBS', reais(trib?.uf.valor)),
       ],
       [
-        celula('Valor Total Apurado - IBS'),
-        celula('Alíquota - CBS'),
-        celula('Alíquota Efetiva - CBS'),
-        celula('Valor Total Apurado - CBS'),
+        celula('Valor Total Apurado - IBS', reais(trib?.vIBSTot)),
+        celula('Alíquota - CBS', trib && porcento(trib.fed.aliquota)),
+        celula('Alíquota Efetiva - CBS', trib && porcento(trib.fed.efetiva)),
+        celula('Valor Total Apurado - CBS', reais(trib?.fed.valor)),
       ],
     ]),
 
@@ -285,8 +302,8 @@ export function gerarDanfse(d: DadosNfseXml, municipioTomador?: string): Promise
       [
         celula('Total das Retenções (ISSQN / Federais)', mei ? undefined : reais(valores.vTotalRet)),
         celula('VALOR LÍQUIDO DA NFS-e', reais(valores.vLiquido)),
-        celula('Total do IBS/CBS'),
-        celula('VALOR LÍQUIDO DA NFS-e + IBS/CBS', reais(valores.vLiquido), { fillColor: CINZA }),
+        celula('Total do IBS/CBS', reais(trib && trib.vIBSTot + trib.fed.valor)),
+        celula('VALOR LÍQUIDO DA NFS-e + IBS/CBS', reais(ibs?.vTotNF ?? valores.vLiquido), { fillColor: CINZA }),
       ],
     ]),
 

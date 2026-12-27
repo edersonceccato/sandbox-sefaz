@@ -5,6 +5,7 @@
 
 import { z } from 'zod'
 import { schemaParticipante } from '../../shared/schemas/comuns'
+import { CLASSIFICACOES_IBSCBS } from '../../catalogos/nfse-ibscbs'
 
 const duasCasas = (v: number) => Number(v.toFixed(2)) === v
 const MSG_CASAS = 'Use no maximo 2 casas decimais'
@@ -17,6 +18,45 @@ const schemaData = z
   .refine((d) => d.startsWith('20'), 'O leiaute aceita datas a partir de 2000')
 
 const schemaPessoa = schemaParticipante.extend({ nome: z.string().trim().min(1).max(300) })
+
+// Texto aceito pelo XSD: Latin-1, sem quebra de linha.
+const textoXsd = (max: number) => z.string().trim().min(1).max(max).regex(/^[ -ÿ]+$/, 'Caractere nao aceito pelo leiaute')
+
+// Imovel da operacao (grupo IBSCBS/imovel): cada unidade leva o CIB ou o endereco.
+const schemaUnidadeImobiliaria = z
+  .object({
+    inscricaoFiscal: textoXsd(30).optional().describe('Inscricao imobiliaria fiscal'),
+    cib: z.string().trim().length(8).optional().describe('Cadastro Imobiliario Brasileiro (8 posicoes)'),
+    endereco: z
+      .object({
+        cep: z.string().regex(/^\d{5}-?\d{3}$/, 'CEP deve ter 8 digitos'),
+        logradouro: textoXsd(255),
+        numero: textoXsd(60),
+        complemento: textoXsd(156).optional(),
+        bairro: textoXsd(60),
+      })
+      .optional(),
+  })
+  .refine((u) => Boolean(u.cib) !== Boolean(u.endereco), 'Informe o cib ou o endereco da unidade (um dos dois)')
+
+const schemaIbsCbs = z.object({
+  cIndOp: z.string().regex(/^\d{6}$/).optional().describe('Indicador da operacao. Padrao: o do item da LC 116 (Anexo VIII)'),
+  cst: z.string().regex(/^\d{3}$/).optional().describe('Padrao: os 3 primeiros digitos do cClassTrib'),
+  cClassTrib: z
+    .string()
+    .regex(/^\d{6}$/)
+    .refine((c) => CLASSIFICACOES_IBSCBS[c] !== null, 'cClassTrib com diferimento, tributacao regular ou aliquota propria: nao suportado pelo sandbox')
+    .optional()
+    .describe('Classificacao tributaria. Padrao: a do item da LC 116 (Anexo VIII)'),
+  consumidorFinal: z.boolean().optional().describe('indFinal: operacao de uso ou consumo pessoal'),
+  imovel: z
+    .object({
+      codMunicipio: z.string().regex(/^\d{7}$/, 'Codigo IBGE de 7 digitos'),
+      unidades: z.array(schemaUnidadeImobiliaria).max(99).optional(),
+    })
+    .optional()
+    .describe('Obrigatorio nas operacoes com imovel (cIndOp 02XXXX) que nao levam o grupo obra'),
+})
 
 export const schemaEmitirNfse = z.object({
   // O endereco do prestador faz o papel do cadastro CNPJ/CNC (a DPS real nao o leva).
@@ -37,6 +77,11 @@ export const schemaEmitirNfse = z.object({
     .string()
     .regex(/^(\d{1,4}|[0-8]\d{4})$/, 'Serie da DPS deve ter de 1 a 5 digitos (ate 89999)')
     .optional(),
+  // O leiaute aceita 15 digitos; o limite de 9 e do contador do sandbox.
+  nDPS: z
+    .union([z.string().regex(/^0*[1-9]\d{0,8}$/, 'nDPS deve ser de 1 a 999999999'), z.number().int().min(1).max(999999999)])
+    .optional()
+    .describe('Numero da DPS. Padrao: o proximo da serie. Repetido no mesmo municipio, serie e prestador: E0014'),
   servico: z.object({
     codTribNacional: z.string().min(1), // cTribNac (ex.: "160201")
     descricaoTributacao: z.string().optional().describe('Ignorado: a descricao oficial vem da lista nacional'),
@@ -65,9 +110,28 @@ export const schemaEmitirNfse = z.object({
     descontoCondicionado: schemaDinheiro.optional(),
     deducoes: schemaDinheiro.optional().describe('Ajuste (deducao/reducao) da base de calculo do ISSQN, em R$'),
   }),
+  ibsCbs: schemaIbsCbs
+    .optional()
+    .describe('Grupo IBS/CBS. Sem ele, o sandbox preenche para o nao optante do Simples (competencia desde 01/10/2026)'),
   _simular: z.string().optional(),
 })
 export type DadosEmitirNfse = z.infer<typeof schemaEmitirNfse>
+
+// Substituicao: a DPS da nova NFS-e mais o grupo subst.
+export const schemaSubstituirNfse = schemaEmitirNfse.extend({
+  competencia: schemaData.optional().describe('Padrao: a da NFS-e substituida, que nao pode ser alterada'),
+  substituicao: z.object({
+    chaveSubstituida: z.string().min(1).describe('Chave de 50 posicoes da NFS-e que sera cancelada'),
+    codigoMotivo: z
+      .enum(['01', '02', '03', '04', '05', '99'])
+      .describe(
+        'cMotivo: 01=Desenquadramento do Simples, 02=Enquadramento no Simples, 03=Inclusao retroativa de imunidade/isencao, ' +
+          '04=Exclusao retroativa de imunidade/isencao, 05=Rejeicao pelo tomador ou intermediario, 99=Outros',
+      ),
+    motivo: textoXsd(255).min(15).optional().describe('xMotivo (15 a 255 caracteres): obrigatorio no motivo 99'),
+  }),
+})
+export type DadosSubstituirNfse = z.infer<typeof schemaSubstituirNfse>
 
 export const schemaCancelarNfse = z.object({
   chaveAcesso: z.string().min(1), // chave de 50 posicoes
